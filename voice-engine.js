@@ -1,7 +1,7 @@
 /* =====================================================================
    CHUNK 2: VOICE ENGINE (Speech-to-Text Input & Read-Aloud Output)
    Handles browser microphone dictation (SpeechRecognition / webkitSpeechRecognition)
-   and natural text-to-speech playback (window.speechSynthesis) cleanly.
+   and Android-Chrome-safe chunked text-to-speech playback (window.speechSynthesis).
    ===================================================================== */
 (function () {
   "use strict";
@@ -14,6 +14,9 @@
 
   let recognition = null;
   let isListening = false;
+  let cachedVoices = [];
+  let speechRunId = 0;
+  let resumeTimer = null;
 
   function setStatus(message) {
     const statusEl = document.getElementById("voice-status");
@@ -33,10 +36,87 @@
     }
   }
 
-  function stopSpeaking() {
-    if (synthesis && synthesis.speaking) {
-      synthesis.cancel();
+  function refreshVoices() {
+    if (!synthesis || typeof synthesis.getVoices !== "function") return [];
+    const list = synthesis.getVoices() || [];
+    if (list.length > 0) {
+      cachedVoices = list;
     }
+    return cachedVoices;
+  }
+
+  if (synthesis) {
+    refreshVoices();
+    if (typeof synthesis.addEventListener === "function") {
+      synthesis.addEventListener("voiceschanged", refreshVoices);
+    } else {
+      synthesis.onvoiceschanged = refreshVoices;
+    }
+  }
+
+  function clearResumeTimer() {
+    if (resumeTimer) {
+      clearInterval(resumeTimer);
+      resumeTimer = null;
+    }
+  }
+
+  function stopSpeaking() {
+    speechRunId += 1;
+    clearResumeTimer();
+    if (synthesis) {
+      try {
+        synthesis.cancel();
+      } catch (_err) {
+        // Ignore browser cancel edge cases
+      }
+    }
+  }
+
+  function pickBestVoice(voices) {
+    if (!Array.isArray(voices) || voices.length === 0) return null;
+    return (
+      voices.find((v) => v.lang === "en-CA" && v.localService) ||
+      voices.find((v) => v.lang === "en-US" && v.localService) ||
+      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en") && v.localService) ||
+      voices.find((v) => v.lang === "en-CA") ||
+      voices.find((v) => v.lang === "en-US") ||
+      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en")) ||
+      null
+    );
+  }
+
+  function splitIntoChunks(rawText, maxLen) {
+    const limit = maxLen || 180;
+    const normalized = String(rawText || "")
+      .replace(/\r?\n+/g, ". ")
+      .replace(/\s+/g, " ")
+      .replace(/\.\s*\./g, ".")
+      .trim();
+
+    if (!normalized) return [];
+
+    const sentences = normalized.split(/(?<=[.!?;:])\s+/);
+    const chunks = [];
+
+    for (let i = 0; i < sentences.length; i += 1) {
+      let part = sentences[i].trim();
+      if (!part) continue;
+
+      while (part.length > limit) {
+        let cut = part.lastIndexOf(", ", limit);
+        if (cut < 40) cut = part.lastIndexOf(" ", limit);
+        if (cut < 40) cut = limit;
+        chunks.push(part.slice(0, cut).trim());
+        part = part.slice(cut).replace(/^,\s*/, "").trim();
+      }
+
+      if (part) {
+        chunks.push(part);
+      }
+    }
+
+    return chunks;
   }
 
   function speakText(text) {
@@ -49,33 +129,107 @@
       return;
     }
 
+    const wasBusy = Boolean(synthesis.speaking || synthesis.pending);
     stopSpeaking();
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-CA";
-    utterance.rate = 0.98;
-    utterance.pitch = 1.0;
-
-    const voices = synthesis.getVoices ? synthesis.getVoices() : [];
-    const preferredVoice =
-      voices.find((v) => v.lang === "en-CA") ||
-      voices.find((v) => v.lang && v.lang.startsWith("en-")) ||
-      null;
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
+    const currentRun = speechRunId;
+    const chunks = splitIntoChunks(text, 180);
+    if (chunks.length === 0) {
+      setStatus("Nothing to read aloud yet.");
+      return;
     }
 
-    utterance.onstart = () => {
-      setStatus("Reading answer aloud...");
-    };
-    utterance.onend = () => {
-      setStatus("Finished reading aloud.");
-    };
-    utterance.onerror = () => {
-      setStatus("Could not play audio; please read the text on screen.");
-    };
+    const voices = refreshVoices();
+    const preferredVoice = pickBestVoice(voices);
+    let useFallbackDefaultVoice = false;
+    let index = 0;
 
-    synthesis.speak(utterance);
+    function speakNextChunk() {
+      if (currentRun !== speechRunId) return;
+
+      if (index >= chunks.length) {
+        clearResumeTimer();
+        setStatus("Finished reading aloud.");
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(chunks[index]);
+      utterance.rate = 0.98;
+      utterance.pitch = 1.0;
+      utterance.volume = 1.0;
+
+      if (!useFallbackDefaultVoice && preferredVoice) {
+        utterance.voice = preferredVoice;
+        utterance.lang = preferredVoice.lang || "en-US";
+      } else {
+        utterance.lang = "en-US";
+      }
+
+      utterance.onstart = () => {
+        if (currentRun !== speechRunId) return;
+        setStatus(
+          chunks.length > 1
+            ? `Reading answer aloud (${index + 1}/${chunks.length})...`
+            : "Reading answer aloud..."
+        );
+      };
+
+      utterance.onend = () => {
+        if (currentRun !== speechRunId) return;
+        index += 1;
+        speakNextChunk();
+      };
+
+      utterance.onerror = (event) => {
+        if (currentRun !== speechRunId) return;
+        const errCode = event && event.error ? event.error : "unknown";
+
+        if (errCode === "interrupted" || errCode === "canceled") {
+          return;
+        }
+
+        // Retry once using the device's default TTS voice if the specific voice/locale failed
+        if (!useFallbackDefaultVoice && index === 0) {
+          useFallbackDefaultVoice = true;
+          try {
+            synthesis.cancel();
+          } catch (_e) {}
+          setTimeout(speakNextChunk, 60);
+          return;
+        }
+
+        clearResumeTimer();
+        setStatus(
+          `Could not play audio (${errCode}); check media volume or phone Text-to-Speech settings.`
+        );
+      };
+
+      try {
+        synthesis.speak(utterance);
+      } catch (_err) {
+        clearResumeTimer();
+        setStatus("Could not start audio playback; please read the text on screen.");
+      }
+    }
+
+    // Keep Android/desktop Chromium speech engine awake across multi-chunk playback
+    resumeTimer = setInterval(() => {
+      if (currentRun !== speechRunId) {
+        clearResumeTimer();
+        return;
+      }
+      if (synthesis.paused) {
+        try {
+          synthesis.resume();
+        } catch (_e) {}
+      }
+    }, 3000);
+
+    if (wasBusy) {
+      setTimeout(speakNextChunk, 50);
+    } else {
+      speakNextChunk();
+    }
   }
 
   function toggleDictation() {
@@ -175,7 +329,11 @@
         const clarifyPanel = document.getElementById("clarification-panel");
         const scenarioInput = document.getElementById("scenario-input");
 
-        if (resultsList && resultsList.innerText.trim() && resultsList.closest(".results-panel")?.classList.contains("active")) {
+        if (
+          resultsList &&
+          resultsList.innerText.trim() &&
+          resultsList.closest(".results-panel")?.classList.contains("active")
+        ) {
           speakText(resultsList.innerText);
         } else if (clarifyPanel && clarifyPanel.classList.contains("active")) {
           speakText(clarifyPanel.innerText);
