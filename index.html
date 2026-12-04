@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canadian Renting Laws Navigator</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --brand: #0f4c81;
+      --brand-dark: #0a365c;
+      --border: #cbd5e1;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      font-size: 16px;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 16px; }
+    .notice-bar {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 5px solid var(--brand);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 0.94rem;
+    }
+    header.hero {
+      background: var(--brand);
+      color: #ffffff;
+      padding: 20px;
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+    }
+    header.hero h1 { margin: 0 0 6px; font-size: 1.45rem; }
+    header.hero p { margin: 0; opacity: 0.95; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    label { display: block; font-weight: 700; margin-bottom: 6px; }
+    select, textarea, input[type="email"] {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button, a.btn-link {
+      border-radius: 8px;
+      padding: 10px 15px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-primary { background: var(--brand); color: #fff; border: none; }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-secondary { background: #f1f5f9; color: var(--ink); border: 1px solid #94a3b8; }
+    .rule-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 12px;
+      background: #fff;
+    }
+    .resource-strip {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.9rem;
+    }
+    footer {
+      margin-top: 22px;
+      padding: 14px 4px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="notice-bar" role="note">
+      <strong>Not Legal Advice:</strong> Plain-language general legal information only—not formal legal advice. Always check your province's official tenancy authority and legal aid resources for rules, forms, and advice.
+    </div>
+
+    <header class="hero">
+      <h1 id="site-heading">Canadian Renting Laws Navigator</h1>
+      <p id="site-sub">Select your province first to view plain-language renting rules, official tribunal links, and legal aid resources.</p>
+    </header>
+
+    <section class="card">
+      <div class="controls-row">
+        <div>
+          <label for="province-select">1. Select Your Province</label>
+          <select id="province-select">
+            <option value="ON" selected>Ontario (LTB / Legal Aid Ontario)</option>
+            <option value="AB">Alberta (RTDRS / Legal Aid Alberta)</option>
+            <option value="BC">British Columbia (RTB / Legal Aid BC)</option>
+            <option value="MB">Manitoba (RTB / Legal Aid Manitoba)</option>
+            <option value="NB">New Brunswick (TLRO / Legal Aid NB)</option>
+            <option value="NL">Newfoundland &amp; Labrador (Service NL / Legal Aid NL)</option>
+            <option value="NS">Nova Scotia (Residential Tenancies / NS Legal Aid)</option>
+            <option value="PE">Prince Edward Island (Rental Office / Legal Info PEI)</option>
+            <option value="QC">Quebec (TAL / Commission des services juridiques)</option>
+            <option value="SK">Saskatchewan (ORT / Legal Aid Saskatchewan)</option>
+          </select>
+        </div>
+        <div>
+          <label for="role-select">2. Filter by Role</label>
+          <select id="role-select">
+            <option value="ALL" selected>Both (Tenants &amp; Landlords)</option>
+            <option value="TENANT">Tenant</option>
+            <option value="LANDLORD">Landlord</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label for="search-input">3. Search Topic or Keyword</label>
+        <input id="search-input" type="text" placeholder="Example: deposit, rent increase, notice, repairs, eviction, pets..." />
+      </div>
+
+      <div class="btn-row">
+        <button type="button" id="btn-search" class="btn-primary">Search Rules</button>
+        <button type="button" id="btn-show-all" class="btn-secondary">Show All for Province</button>
+        <a id="official-board-btn" href="https://tribunalsontario.ca/ltb/" target="_blank" rel="noopener noreferrer" class="btn-secondary">Official Board / Gov Rules</a>
+        <a id="legal-aid-btn" href="https://www.legalaid.on.ca/landlord-and-tenant-legal-issues/" target="_blank" rel="noopener noreferrer" class="btn-secondary">Provincial Legal Aid</a>
+      </div>
+
+      <div style="margin-top:14px;">
+        <button type="button" id="btn-cant-find" class="btn-secondary">
+          Can't find what you need? Click here.
+        </button>
+      </div>
+    </section>
+
+    <section id="edge-panel" class="card" style="display:none;">
+      <h2 style="margin:0 0 8px; font-size:1.1rem;">Edge-Case Scenario or Diagnostic Help</h2>
+      <p style="margin:0 0 10px; color:var(--muted); font-size:0.93rem;">
+        General legal information only—not legal advice. Do you want the scenario or diagnostic note you describe prepared to send for review and a reply, or would you rather go straight to your province's legal aid and official government rules?
+      </p>
+      <label for="edge-text">Your Scenario or Diagnostic Note</label>
+      <textarea id="edge-text" placeholder="Describe your rental question or what happened on the page..."></textarea>
+
+      <label for="edge-email" style="margin-top:10px;">Your Email (Optional — only if you want a reply)</label>
+      <input id="edge-email" type="email" placeholder="you@example.com" />
+
+      <div class="btn-row">
+        <button type="button" id="btn-prepare" class="btn-primary">Prepare Review Summary</button>
+        <a id="edge-board-link" href="https://tribunalsontario.ca/ltb/" target="_blank" rel="noopener noreferrer" class="btn-secondary">Official Provincial Rules</a>
+        <a id="edge-aid-link" href="https://www.legalaid.on.ca/landlord-and-tenant-legal-issues/" target="_blank" rel="noopener noreferrer" class="btn-secondary">Provincial Legal Aid</a>
+      </div>
+      <pre id="edge-output" style="display:none; margin-top:12px; padding:12px; background:#0f172a; color:#e2e8f0; border-radius:8px; white-space:pre-wrap; font-size:0.85rem;"></pre>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 6px; font-size:1.15rem;">Matching Plain-Language Rules</h2>
+      <div id="results-count" style="font-size:0.9rem; color:var(--muted);"></div>
+      <div id="results-list"></div>
+    </section>
+
+    <footer>
+      <strong>&copy; Victory Chikezie, 2026</strong> &mdash; Plain-language legal information only; not legal advice. Personal contact info is never stored in front-end code.
+    </footer>
+  </div>
+
+  <!-- Optional province scripts: loads cleanly even if a file is added later -->
+  <script src="laws-data.js" onerror="void(0)"></script>
+  <script src="laws-ab.js" onerror="void(0)"></script>
+  <script src="laws-bc.js" onerror="void(0)"></script>
+  <script src="laws-sk.js" onerror="void(0)"></script>
+
+  <!-- First-visit "Not Legal Advice" gate -->
+  <div id="legal-gate" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:rgba(15,23,42,0.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999;">
+    <div style="background:#fff;color:#0f172a;max-width:480px;width:100%;border-radius:12px;padding:22px;">
+      <h2 style="margin:0 0 10px;font-size:1.2rem;">Not Legal Advice</h2>
+      <p style="margin:0 0 18px;">
+        This site provides plain-language general information only and is not legal advice. Select <strong>No</strong> to go directly to official law/tribunal resources, or <strong>Yes</strong> to continue to the navigator.
+      </p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+        <button type="button" id="gate-no" class="btn-secondary">No — Go to Official Law</button>
+        <button type="button" id="gate-yes" class="btn-primary">Yes, I Understand</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var PROVINCES = {
+        ON: {
+          name: "Ontario",
+          boardUrl: "https://tribunalsontario.ca/ltb/",
+          legalAidUrl: "https://www.legalaid.on.ca/landlord-and-tenant-legal-issues/",
+          getData: function () { return window.ONTARIO_RTA_LAWS || []; }
+        },
+        AB: {
+          name: "Alberta",
+          boardUrl: "https://www.alberta.ca/residential-tenancy-dispute-resolution-service",
+          legalAidUrl: "https://www.legalaid.ab.ca/",
+          getData: function () { return window.ALBERTA_RENTING_LAWS || []; }
+        },
+        BC: {
+          name: "British Columbia",
+          boardUrl: "https://www2.gov.bc.ca/gov/content/housing-tenancy/residential-tenancies",
+          legalAidUrl: "https://legalaid.bc.ca/",
+          getData: function () { return window.BC_RENTING_LAWS || []; }
+        },
+        MB: {
+          name: "Manitoba",
+          boardUrl: "https://www.gov.mb.ca/cca/rtb/",
+          legalAidUrl: "https://www.legalaid.mb.ca/services/services-we-provide/housing/",
+          getData: function () { return window.MANITOBA_RENTING_LAWS || []; }
+        },
+        NB: {
+          name: "New Brunswick",
+          boardUrl: "https://www2.gnb.ca/content/gnb/en/services/services_renderer.201424.html",
+          legalAidUrl: "https://www.legalaidnb.ca/",
+          getData: function () { return window.NB_RENTING_LAWS || []; }
+        },
+        NL: {
+          name: "Newfoundland and Labrador",
+          boardUrl: "https://www.gov.nl.ca/dgsnl/landlord-tenant/",
+          legalAidUrl: "https://legalaidnl.ca/",
+          getData: function () { return window.NL_RENTING_LAWS || []; }
+        },
+        NS: {
+          name: "Nova Scotia",
+          boardUrl: "https://beta.novascotia.ca/programs-and-services/residential-tenancies-program",
+          legalAidUrl: "https://www.nslegalaid.ca/",
+          getData: function () { return window.NS_RENTING_LAWS || []; }
+        },
+        PE: {
+          name: "Prince Edward Island",
+          boardUrl: "https://www.princeedwardisland.ca/en/information/housing-land-and-communities/rental-office",
+          legalAidUrl: "https://legalinfopei.ca/",
+          getData: function () { return window.PEI_RENTING_LAWS || []; }
+        },
+        QC: {
+          name: "Quebec",
+          boardUrl: "https://www.tal.gouv.qc.ca/en",
+          legalAidUrl: "https://www.csj.qc.ca/",
+          getData: function () { return window.QC_RENTING_LAWS || []; }
+        },
+        SK: {
+          name: "Saskatchewan",
+          boardUrl: "https://www.saskatchewan.ca/residents/housing-and-renting/renting-and-leasing/office-of-residential-tenancies",
+          legalAidUrl: "https://legalaid.sk.ca/",
+          getData: function () { return window.SASKATCHEWAN_RENTING_LAWS || []; }
+        }
+      };
+
+      var provSelect = document.getElementById("province-select");
+      var roleSelect = document.getElementById("role-select");
+      var searchInput = document.getElementById("search-input");
+      var resultsList = document.getElementById("results-list");
+      var resultsCount = document.getElementById("results-count");
+      var siteHeading = document.getElementById("site-heading");
+      var boardBtn = document.getElementById("official-board-btn");
+      var aidBtn = document.getElementById("legal-aid-btn");
+      var edgeBoardLink = document.getElementById("edge-board-link");
+      var edgeAidLink = document.getElementById("edge-aid-link");
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function currentProv() {
+        return PROVINCES[provSelect.value] || PROVINCES.ON;
+      }
+
+      function syncLinks() {
+        var p = currentProv();
+        siteHeading.textContent = "Canadian Renting Laws Navigator — " + p.name;
+        boardBtn.href = p.boardUrl;
+        aidBtn.href = p.legalAidUrl;
+        edgeBoardLink.href = p.boardUrl;
+        edgeAidLink.href = p.legalAidUrl;
+      }
+
+      function render() {
+        syncLinks();
+        var p = currentProv();
+        var role = roleSelect.value;
+        var q = searchInput.value.trim().toLowerCase();
+        var rules = p.getData();
+
+        var matches = rules.filter(function (r) {
+          var roleMatch = role === "ALL" || !r.audience || r.audience === "BOTH" || r.audience === role;
+          if (!roleMatch) return false;
+          if (!q) return true;
+          var text = [r.title, r.citation, r.summary, r.action, (r.keywords || []).join(" ")].join(" ").toLowerCase();
+          return text.indexOf(q) !== -1;
+        });
+
+        resultsCount.textContent = "Showing " + matches.length + " of " + rules.length + " loaded rule(s) for " + p.name + ".";
+
+        if (!rules.length) {
+          resultsList.innerHTML =
+            '<div class="rule-card">' +
+            '<strong>Province data file not uploaded yet for ' + esc(p.name) + '.</strong> ' +
+            'Use the official board or legal aid buttons above, or upload its <code>laws-*.js</code> file to the repository.' +
+            '</div>';
+          return;
+        }
+
+        if (!matches.length) {
+          resultsList.innerHTML = '<div class="rule-card">No matching rules found for that filter. Try another word or click <strong>Show All for Province</strong>.</div>';
+          return;
+        }
+
+        resultsList.innerHTML = matches.map(function (r) {
+          return (
+            '<article class="rule-card">' +
+            '<div><strong>' + esc(r.title) + '</strong></div>' +
+            '<div style="font-size:0.85rem;color:#475569;margin:3px 0 8px;">' + esc(r.citation || "") + '</div>' +
+            '<p style="margin:0 0 8px;">' + esc(r.summary || "") + '</p>' +
+            (r.action ? '<div style="font-size:0.93rem;"><strong>Next Step:</strong> ' + esc(r.action) + '</div>' : '') +
+            '<div class="resource-strip">' +
+            'Official Help: <a href="' + esc(p.boardUrl) + '" target="_blank" rel="noopener noreferrer">Provincial Board / Rules</a> | ' +
+            '<a href="' + esc(p.legalAidUrl) + '" target="_blank" rel="noopener noreferrer">Provincial Legal Aid</a>' +
+            '</div>' +
+            '</article>'
+          );
+        }).join("");
+      }
+
+      provSelect.addEventListener("change", render);
+      roleSelect.addEventListener("change", render);
+      document.getElementById("btn-search").addEventListener("click", render);
+      document.getElementById("btn-show-all").addEventListener("click", function () {
+        searchInput.value = "";
+        render();
+      });
+
+      var cantFindBtn = document.getElementById("btn-cant-find");
+      var edgePanel = document.getElementById("edge-panel");
+      cantFindBtn.addEventListener("click", function () {
+        edgePanel.style.display = edgePanel.style.display === "none" ? "block" : "none";
+      });
+
+      document.getElementById("btn-prepare").addEventListener("click", function () {
+        var out = document.getElementById("edge-output");
+        var note = document.getElementById("edge-text").value.trim() || "(No scenario entered)";
+        var reply = document.getElementById("edge-email").value.trim() || "(None provided)";
+        out.style.display = "block";
+        out.textContent =
+          "Province: " + currentProv().name + "\n" +
+          "Reply Email (keep private; do not post in public issues): " + reply + "\n" +
+          "Scenario / Diagnostic Note: " + note;
+      });
+
+      var gate = document.getElementById("legal-gate");
+      document.getElementById("gate-yes").addEventListener("click", function () {
+        gate.style.display = "none";
+      });
+      document.getElementById("gate-no").addEventListener("click", function () {
+        window.location.href = currentProv().boardUrl;
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
