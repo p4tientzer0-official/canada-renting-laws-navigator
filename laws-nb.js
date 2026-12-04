@@ -1,28 +1,30 @@
-/* New Brunswick — Complete Renting Law Data (Unified: Chunks 1–3, 5 Rules) */
+/* =====================================================================
+   NEW BRUNSWICK RENTING LAWS DATABASE (laws-nb.js)
+   Governing Law: The Residential Tenancies Act (R.S.N.B. 1973, c. R-10.2)
+   Authority: Tenant and Landlord Relations Office (TLRO / GNB.ca)
+   ===================================================================== */
 (function () {
   "use strict";
 
   window.APP_CHUNKS = window.APP_CHUNKS || {};
-  window.NB_RENTING_LAWS = window.NB_RENTING_LAWS || [];
-
-  window.NB_RENTING_LAWS.push(
+  window.NB_RENTING_LAWS = [
     {
       id: "nb-security-deposit-1-month-tlro-held",
       audience: "BOTH",
       status: "CONDITIONAL",
-      title: "Security Deposit Limit (Max 1 Month / 1 Week) & TLRO Deposit Rules",
-      citation: "New Brunswick Residential Tenancies Act; Tenant and Landlord Relations Office (TLRO)",
-      keywords: ["security deposit", "deposit", "1 month", "1 week", "tlro", "move out", "claim", "return"],
+      title: "Security Deposit Limit (Max 1 Month / 1 Week), TLRO Holding & 7-Day Claim Rule",
+      citation: "New Brunswick Residential Tenancies Act s. 8; Tenant and Landlord Relations Office (TLRO)",
+      keywords: ["security deposit", "deposit", "1 month", "1 week", "15 days", "7 days", "tlro", "move out", "claim", "return"],
       summary:
-        "In New Brunswick, a security deposit generally cannot exceed one month's rent (or one week's rent for a weekly tenancy) and is administered through the Tenant and Landlord Relations Office (TLRO) rather than held informally by the landlord, with specific post-tenancy timelines and procedures for claiming or recovering deposit funds.",
+        "In New Brunswick, a security deposit cannot exceed one month's rent (or one week's rent for a weekly tenancy) and must be remitted by the landlord to the Tenant and Landlord Relations Office (TLRO) within 15 days rather than held personally. No interest is paid to tenants, and after the tenancy ends the landlord has 7 days to file a claim with the TLRO or the tenant applies to the TLRO for return.",
       action:
-        "Keep deposit amounts within statutory limits, use proper TLRO deposit/claim steps at start and end of tenancy, and keep written receipts and move-out records."
+        "Keep deposits within one month's (or one week's) rent, ensure funds are remitted to the TLRO within 15 days, complete move-in/move-out condition reports, and file TLRO return/claim forms on time."
     },
     {
       id: "nb-rent-increase-3-percent-cap-6-months-notice",
       audience: "BOTH",
       status: "CONDITIONAL",
-      title: "3% Annual Rent Cap, 12-Month Wait & 6 Months' Written Notice",
+      title: "3% Annual Rent Cap (2026–2027), 12-Month Wait & 6 Months' Written Notice",
       citation: "New Brunswick Residential Tenancies Act ss. 11.1, 11.12; General Regulation 82-218; GNB.ca",
       keywords: ["rent increase", "3%", "3 percent", "6 months", "12 months", "60 days", "9%", "tlro", "retaliatory"],
       summary:
@@ -47,26 +49,62 @@
       audience: "BOTH",
       status: "CONDITIONAL",
       title: "Habitability, Repair Duties & Why Tenants Should Not Unilaterally Withhold Rent",
-      citation: "New Brunswick Residential Tenancies Act s. 3, s. 19(1); TLRO",
+      citation: "New Brunswick Residential Tenancies Act s. 3, s. 4, s. 19(1); TLRO",
       keywords: ["repairs", "habitability", "maintenance", "heat", "withhold rent", "notice of complaint", "tlro"],
       summary:
-        "Landlords must provide and maintain residential units fit for habitation in compliance with health, safety, housing, and building standards, while tenants must keep the unit reasonably clean and avoid damage beyond normal wear and tear. Unilaterally withholding rent can expose a tenant to a notice to vacate for non-payment—instead, report needed repairs promptly and use the TLRO complaint and inspection process if unaddressed.",
+        "Under s. 3 of the Act, landlords must deliver and maintain residential premises and provided chattels in a good state of cleanliness and repair and fit for habitation in compliance with health, safety, housing, and building standards, while tenants must maintain ordinary cleanliness and repair negligent damage. Unilaterally withholding rent can expose a tenant to a Notice to Vacate for non-payment—instead, use the TLRO complaint and inspection process.",
       action:
-        "Report repair issues in writing right away, do not withhold rent without legal advice, and use the TLRO Notice of Complaint / assistance process if repairs stall."
+        "Report repair issues in writing right away, do not withhold rent without authorization, and file an Application for Assistance with the TLRO if repairs stall."
     },
     {
-      id: "nb-termination-notice-and-tlro-disputes",
+      id: "nb-eviction-and-termination-notice-periods",
       audience: "BOTH",
       status: "CONDITIONAL",
-      title: "Ending a Tenancy, Written Notices & TLRO Dispute Resolution",
-      citation: "New Brunswick Residential Tenancies Act; Tenant and Landlord Relations Office (TLRO)",
-      keywords: ["notice to end", "termination", "eviction", "notice to vacate", "tlro", "dispute", "lease"],
+      title: "Eviction & Termination Notice Timelines (15-Day Non-Payment & 7-Day Cure)",
+      citation: "New Brunswick Residential Tenancies Act ss. 19–25; TLRO",
+      keywords: ["notice to end", "termination", "eviction", "notice to vacate", "15 days", "7 days", "1 month", "3 months", "tlro"],
       summary:
-        "Notices to end a tenancy or vacate in New Brunswick must meet statutory timing, content, and service rules depending on lease duration and grounds (such as non-payment of rent, breach, or statutory termination rules), and disputes are handled through the Tenant and Landlord Relations Office (TLRO).",
+        "A Notice to Vacate in New Brunswick must use prescribed statutory forms and notice windows: 15 days for unpaid rent (which the tenant can cancel by paying all overdue rent within 7 days of service), 1 month (monthly) or 3 months (yearly) for landlord/purchaser own use or end of fixed term, and specific TLRO-ordered dates for damage or conduct breaches. A landlord cannot physically remove a tenant without applying to the TLRO for a hearing and formal eviction order.",
       action:
-        "Check statutory notice periods, addresses, and signatures on any termination notice, keep copies and proof of service, and contact the TLRO for guidance or assistance."
+        "Check the form, stated ground, and notice deadline immediately, pay arrears within 7 days if contesting a non-payment notice, or file an Application for Assistance with the TLRO within 15 days."
+    },
+    {
+      id: "nb-anti-lockout-and-vital-services-protection",
+      audience: "BOTH",
+      status: "UNENFORCEABLE",
+      title: "Ban on Self-Help Lockouts, Lock Changes & Utility Shutoffs",
+      citation: "New Brunswick Residential Tenancies Act s. 3.1, s. 15",
+      keywords: ["lockout", "locks", "vital services", "heat", "water", "electricity", "shutoff", "illegal eviction"],
+      summary:
+        "Under s. 3.1 of the New Brunswick Residential Tenancies Act, a landlord or agent cannot deliberately interfere with the supply of heat, water, or electric power except in an emergency or necessary repair, nor deliberately render the premises unfit for habitation. Changing locks or removing a tenant's belongings without a formal TLRO eviction order is an illegal self-help eviction.",
+      action:
+        "Never change locks or cut heat, water, or electricity; contact the TLRO immediately for emergency intervention if an unlawful lockout or shutoff occurs."
+    },
+    {
+      id: "nb-subletting-assignment-and-lease-terms",
+      audience: "BOTH",
+      status: "CONDITIONAL",
+      title: "Written Leases, Subletting & Lease Assignment Rules",
+      citation: "New Brunswick Residential Tenancies Act ss. 6, 13; TLRO",
+      keywords: ["written lease", "sublet", "sublease", "assign", "assignment", "consent", "no contracting out"],
+      summary:
+        "Parties cannot contract out of New Brunswick's Residential Tenancies Act, and landlords must provide a copy of any written tenancy agreement to the tenant. Where a lease requires landlord consent to assign or sublet, the landlord cannot arbitrarily or unreasonably withhold consent or charge more than reasonable expenses actually incurred.",
+      action:
+        "Keep a signed copy of the written lease, request written consent before subletting or assigning, and contact the TLRO if consent is unreasonably withheld."
+    },
+    {
+      id: "nb-tlro-disputes-and-appeals",
+      audience: "BOTH",
+      status: "CONDITIONAL",
+      title: "TLRO Applications for Assistance, Orders & Appeal Deadlines",
+      citation: "New Brunswick Residential Tenancies Act ss. 26–27; TLRO (GNB.ca)",
+      keywords: ["tlro", "dispute", "hearing", "order", "appeal", "application for assistance", "gnb"],
+      summary:
+        "Residential tenancy disputes in New Brunswick are resolved at first instance by Residential Tenancies Officers at the Tenant and Landlord Relations Office (TLRO) rather than the courts, with binding orders for repairs, deposit return, rent compliance, or eviction, subject to strict statutory appeal deadlines stated on the decision.",
+      action:
+        "Gather your lease, payment records, notices, and photos, file an Application for Assistance with the TLRO promptly, and observe the appeal window on any written decision."
     }
-  );
+  ];
 
   window.APP_CHUNKS.lawsDataNB = true;
 })();
