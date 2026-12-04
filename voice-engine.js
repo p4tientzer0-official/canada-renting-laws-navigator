@@ -125,7 +125,7 @@
       return;
     }
     if (!synthesis || typeof window.SpeechSynthesisUtterance === "undefined") {
-      setStatus("Read-aloud is not supported in this browser; please read the displayed cards.");
+      setStatus("Error code: unsupported-browser — Read-aloud is not supported in this browser.");
       return;
     }
 
@@ -183,6 +183,7 @@
       utterance.onerror = (event) => {
         if (currentRun !== speechRunId) return;
         const errCode = event && event.error ? event.error : "unknown";
+        window.__VOICE_LAST_ERROR__ = errCode;
 
         if (errCode === "interrupted" || errCode === "canceled") {
           return;
@@ -200,15 +201,17 @@
 
         clearResumeTimer();
         setStatus(
-          `Could not play audio (${errCode}); check media volume or phone Text-to-Speech settings.`
+          `Could not play audio (Error code: ${errCode}); check media volume or phone Text-to-Speech settings.`
         );
       };
 
       try {
         synthesis.speak(utterance);
-      } catch (_err) {
+      } catch (err) {
         clearResumeTimer();
-        setStatus("Could not start audio playback; please read the text on screen.");
+        const msg = err && err.name ? err.name : "start-failed";
+        window.__VOICE_LAST_ERROR__ = msg;
+        setStatus(`Could not start audio playback (Error code: ${msg}).`);
       }
     }
 
@@ -236,7 +239,7 @@
     const textarea = document.getElementById("scenario-input");
 
     if (!SpeechRecognitionCtor) {
-      setStatus("Voice typing isn't available in this browser—please type or tap a sample below.");
+      setStatus("Typing mode ready (Browser voice dictation unavailable here).");
       if (textarea) textarea.focus();
       return;
     }
