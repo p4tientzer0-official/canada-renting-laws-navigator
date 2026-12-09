@@ -95,6 +95,30 @@
       url: "https://www.saskatchewan.ca/residents/housing-and-renting/renting-and-leasing",
       globals: ["SK_RENTING_LAWS", "SASKATCHEWAN_RENTING_LAWS"]
     }
+       NT: {
+    code: "NT",
+    name: "Northwest Territories",
+    act: "Residential Tenancies Act (Northwest Territories)",
+    board: "Rental Office (NWT)",
+    url: "https://www.justice.gov.nt.ca/en/divisions/rental-office/",
+    globals: ["NT_RENTING_LAWS", "NWT_RENTING_LAWS"]
+  },
+  NU: {
+    code: "NU",
+    name: "Nunavut",
+    act: "Residential Tenancies Act (Nunavut)",
+    board: "Rental Office (Nunavut)",
+    url: "https://www.gov.nu.ca/",
+    globals: ["NU_RENTING_LAWS", "NUNAVUT_RENTING_LAWS"]
+  },
+  YT: {
+    code: "YT",
+    name: "Yukon",
+    act: "Residential Landlord and Tenant Act (Yukon)",
+    board: "Residential Tenancies Office (Yukon)",
+    url: "https://yukon.ca/en/housing-and-property/rentals-and-tenancy",
+    globals: ["YT_RENTING_LAWS", "YUKON_RENTING_LAWS"]
+  }
   };
 
   function normalizeText(str) {
