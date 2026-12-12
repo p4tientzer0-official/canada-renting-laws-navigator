@@ -1,9 +1,9 @@
 /* =====================================================================
    CHUNK 4: CROSS-PROVINCE MATCHER ENGINE & CLARIFICATION-FIRST GATE
-   Evaluates user scenarios across all 10 Canadian provinces for BOTH
-   tenants and small landlords. Resolves both 2-letter and full-name
-   global rule arrays, gates Ontario-specific clarifying questions strictly
-   to ON, and re-renders automatically when the province selector changes.
+   Evaluates user scenarios across all Canadian provinces & territories
+   for BOTH tenants and small landlords. Resolves both 2-letter and
+   full-name global rule arrays, gates Ontario-specific clarifying
+   questions strictly to ON, and supports EN/FR queries.
    ===================================================================== */
 (function () {
   "use strict";
@@ -94,39 +94,87 @@
       board: "Office of Residential Tenancies (ORT)",
       url: "https://www.saskatchewan.ca/residents/housing-and-renting/renting-and-leasing",
       globals: ["SK_RENTING_LAWS", "SASKATCHEWAN_RENTING_LAWS"]
+    },
+    NT: {
+      code: "NT",
+      name: "Northwest Territories",
+      act: "Residential Tenancies Act (Northwest Territories)",
+      board: "Rental Office (NWT)",
+      url: "https://www.justice.gov.nt.ca/en/divisions/rental-office/",
+      globals: ["NT_RENTING_LAWS", "NWT_RENTING_LAWS"]
+    },
+    NU: {
+      code: "NU",
+      name: "Nunavut",
+      act: "Residential Tenancies Act (Nunavut)",
+      board: "Rental Office (Nunavut)",
+      url: "https://www.gov.nu.ca/",
+      globals: ["NU_RENTING_LAWS", "NUNAVUT_RENTING_LAWS"]
+    },
+    YT: {
+      code: "YT",
+      name: "Yukon",
+      act: "Residential Landlord and Tenant Act (Yukon)",
+      board: "Residential Tenancies Office (Yukon)",
+      url: "https://yukon.ca/en/housing-and-property/rentals-and-tenancy",
+      globals: ["YT_RENTING_LAWS", "YUKON_RENTING_LAWS"]
     }
-       NT: {
-    code: "NT",
-    name: "Northwest Territories",
-    act: "Residential Tenancies Act (Northwest Territories)",
-    board: "Rental Office (NWT)",
-    url: "https://www.justice.gov.nt.ca/en/divisions/rental-office/",
-    globals: ["NT_RENTING_LAWS", "NWT_RENTING_LAWS"]
-  },
-  NU: {
-    code: "NU",
-    name: "Nunavut",
-    act: "Residential Tenancies Act (Nunavut)",
-    board: "Rental Office (Nunavut)",
-    url: "https://www.gov.nu.ca/",
-    globals: ["NU_RENTING_LAWS", "NUNAVUT_RENTING_LAWS"]
-  },
-  YT: {
-    code: "YT",
-    name: "Yukon",
-    act: "Residential Landlord and Tenant Act (Yukon)",
-    board: "Residential Tenancies Office (Yukon)",
-    url: "https://yukon.ca/en/housing-and-property/rentals-and-tenancy",
-    globals: ["YT_RENTING_LAWS", "YUKON_RENTING_LAWS"]
-  }
   };
 
-  function normalizeText(str) {
+  const FR_TO_EN_TERMS = [
+    ["depot de garantie", "security deposit"],
+    ["depot pour dommages", "damage deposit"],
+    ["depot pour animal", "pet damage deposit pet deposit"],
+    ["depot", "deposit"],
+    ["interdisant les animaux", "no pets clause"],
+    ["animaux", "pets pet"],
+    ["animal", "pet"],
+    ["chien", "dog pet"],
+    ["chat", "cat pet"],
+    ["hausse de loyer", "rent increase"],
+    ["augmentation de loyer", "rent increase"],
+    ["loyer", "rent"],
+    ["renouvellement", "renewal renew"],
+    ["fin du bail", "end of fixed term lease"],
+    ["bail", "lease"],
+    ["expulsion", "eviction"],
+    ["eviction", "eviction"],
+    ["reparations", "repairs maintenance"],
+    ["reparation", "repair maintenance"],
+    ["preavis", "notice"],
+    ["avis", "notice"],
+    ["proprietaire", "landlord"],
+    ["locateur", "landlord"],
+    ["locataire", "tenant"],
+    ["serrure", "lockout locks"],
+    ["sous location", "sublet assignment"],
+    ["cession", "assignment sublet"]
+  ];
+
+  function stripAccents(str) {
     return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function normalizeText(str) {
+    return stripAccents(str)
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ")
       .replace(/\s+/g, " ")
       .trim();
+  }
+
+  function expandBilingualTerms(normalizedStr) {
+    let expanded = normalizedStr;
+    for (let i = 0; i < FR_TO_EN_TERMS.length; i += 1) {
+      const fr = FR_TO_EN_TERMS[i][0];
+      const en = FR_TO_EN_TERMS[i][1];
+      if (expanded.includes(fr)) {
+        expanded += " " + en;
+      }
+    }
+    return expanded;
   }
 
   function getSelectedProvinceCode() {
@@ -155,7 +203,7 @@
   }
 
   function detectRole(text) {
-    const t = normalizeText(text);
+    const t = expandBilingualTerms(normalizeText(text));
     const landlordSignals = [
       "i am a landlord",
       "im a landlord",
@@ -169,7 +217,8 @@
       "squatter",
       "unauthorized occupant",
       "my rental property",
-      "my rental unit"
+      "my rental unit",
+      "mon locataire"
     ];
     const tenantSignals = [
       "my landlord",
@@ -180,7 +229,10 @@
       "im renting",
       "i am renting",
       "as a tenant",
-      "my roommate"
+      "my roommate",
+      "mon proprietaire",
+      "mon locateur",
+      "mon bail"
     ];
 
     const hasLandlord = landlordSignals.some((s) => t.includes(s));
@@ -192,7 +244,7 @@
   }
 
   function detectMissingContext(rawText, matchedRules) {
-    const t = normalizeText(rawText);
+    const t = expandBilingualTerms(normalizeText(rawText));
     const role = detectRole(rawText);
     const provinceCode = getSelectedProvinceCode();
     const missing = [];
@@ -354,7 +406,7 @@
   }
 
   function scoreRules(rawText) {
-    const t = normalizeText(rawText);
+    const t = expandBilingualTerms(normalizeText(rawText));
     const words = new Set(t.split(" ").filter(Boolean));
     const role = detectRole(rawText);
     const rules = getRules();
@@ -392,10 +444,11 @@
   }
 
   function badgeLabelForStatus(status) {
-    if (status === "UNENFORCEABLE") return "Void / Unenforceable";
-    if (status === "CONDITIONAL") return "Conditional / Exceptions Apply";
-    if (status === "ENFORCEABLE") return "Lawful / Enforceable";
-    return status || "Provincial Rule";
+    const isFr = document.documentElement.lang === "fr";
+    if (status === "UNENFORCEABLE") return isFr ? "Nul / Inapplicable" : "Void / Unenforceable";
+    if (status === "CONDITIONAL") return isFr ? "Conditionnel / Exceptions" : "Conditional / Exceptions Apply";
+    if (status === "ENFORCEABLE") return isFr ? "Permis / Légal" : "Lawful / Enforceable";
+    return status || (isFr ? "Règle provinciale" : "Provincial Rule");
   }
 
   function cssClassForStatus(status) {
@@ -446,10 +499,13 @@
   function updateProvinceBanner() {
     const meta = getProvinceMeta();
     const bannerEl = document.getElementById("province-board-banner");
+    const isFr = document.documentElement.lang === "fr";
     if (bannerEl) {
+      const lawLabel = isFr ? "Loi applicable :" : "Governing Law:";
+      const boardLabel = isFr ? "Tribunal / organisme officiel :" : "Official Tribunal / Board:";
       bannerEl.innerHTML = `
-        <strong>${meta.name} (${meta.code})</strong> — Governing Law: <em>${meta.act}</em> |
-        Official Tribunal / Board: <a href="${meta.url}" target="_blank" rel="noopener noreferrer">${meta.board}</a>
+        <strong>${meta.name} (${meta.code})</strong> — ${lawLabel} <em>${meta.act}</em> |
+        ${boardLabel} <a href="${meta.url}" target="_blank" rel="noopener noreferrer">${meta.board}</a>
       `;
     }
     if (window.DiagnosticWatchdog && typeof window.DiagnosticWatchdog.onProvinceChanged === "function") {
@@ -461,6 +517,7 @@
     const panel = document.getElementById("results-panel");
     const listEl = document.getElementById("results-list");
     const meta = getProvinceMeta();
+    const isFr = document.documentElement.lang === "fr";
     if (!panel || !listEl) return;
 
     listEl.innerHTML = "";
@@ -468,17 +525,22 @@
     if (!matchedRules.length) {
       const card = document.createElement("div");
       card.className = "result-card";
-      card.innerHTML = `
-        <strong>No Direct Rule Match Yet in ${meta.name} (${meta.code})</strong>
-        <p style="margin:6px 0 0 0;">Try mentioning terms like <em>deposit</em>, <em>security deposit</em>, <em>rent increase</em>, <em>eviction</em>, <em>repairs</em>, or <em>notice</em>, or browse all loaded ${meta.name} entries below.</p>
-      `;
+      card.innerHTML = isFr
+        ? `<strong>Aucune règle correspondante trouvée pour ${meta.name} (${meta.code})</strong>
+           <p style="margin:6px 0 0 0;">Essayez des mots-clés comme <em>dépôt</em>, <em>animaux</em>, <em>hausse de loyer</em>, <em>expulsion</em>, <em>réparations</em> ou <em>avis</em>, ou parcourez la liste complète ci-dessous.</p>`
+        : `<strong>No Direct Rule Match Yet in ${meta.name} (${meta.code})</strong>
+           <p style="margin:6px 0 0 0;">Try mentioning terms like <em>deposit</em>, <em>security deposit</em>, <em>rent increase</em>, <em>eviction</em>, <em>repairs</em>, or <em>notice</em>, or browse all loaded ${meta.name} entries below.</p>`;
       listEl.appendChild(card);
     } else {
       const intro = document.createElement("p");
       intro.className = "voice-status";
       intro.style.marginTop = "0";
-      intro.textContent = `Showing ${matchedRules.length} matching ${meta.name} (${meta.code}) item(s) for: "${rawText.trim()}"`;
+      intro.textContent = isFr
+        ? `Affichage de ${matchedRules.length} règle(s) applicable(s) — ${meta.name} (${meta.code}) pour : « ${rawText.trim()} »`
+        : `Showing ${matchedRules.length} matching ${meta.name} (${meta.code}) item(s) for: "${rawText.trim()}"`;
       listEl.appendChild(intro);
+
+      const stepLabel = isFr ? "Étape pratique suivante :" : "Practical Next Step:";
 
       matchedRules.forEach((rule) => {
         const card = document.createElement("div");
@@ -488,7 +550,7 @@
           <span class="badge ${statusCls}">${badgeLabelForStatus(rule.status)}</span>
           <h3 style="margin:4px 0 6px 0; font-size:1.12rem;">${rule.title} <span style="font-weight:500; font-size:0.9rem; color:#475569;">(${rule.citation})</span></h3>
           <p style="margin:0 0 8px 0;">${rule.summary}</p>
-          <p style="margin:0; font-size:0.95rem;"><strong>Practical Next Step:</strong> ${rule.action}</p>
+          <p style="margin:0; font-size:0.95rem;"><strong>${stepLabel}</strong> ${rule.action}</p>
         `;
         listEl.appendChild(card);
       });
@@ -522,12 +584,13 @@
 
     const meta = getProvinceMeta();
     const rules = getRules();
+    const isFr = document.documentElement.lang === "fr";
     if (!rules.length) {
       container.innerHTML = `<p class="voice-status">Rules database for ${meta.name} (laws-${meta.code.toLowerCase()}.js) is not loaded yet.</p>`;
       return;
     }
 
-    const q = normalizeText(currentSearch);
+    const q = expandBilingualTerms(normalizeText(currentSearch));
     const filtered = rules.filter((rule) => {
       const ruleStatus = rule.status || "ENFORCEABLE";
       const statusMatch = currentFilter === "ALL" || ruleStatus === currentFilter;
@@ -536,15 +599,19 @@
       const haystack = normalizeText(
         `${rule.title} ${rule.citation} ${rule.summary} ${rule.action} ${(rule.keywords || []).join(" ")}`
       );
-      return haystack.includes(q);
+      return q.split(" ").some((token) => token.length >= 3 && haystack.includes(token));
     });
 
     container.innerHTML = "";
 
     if (!filtered.length) {
-      container.innerHTML = '<p class="voice-status">No rules match your current search or filter.</p>';
+      container.innerHTML = isFr
+        ? '<p class="voice-status">Aucune règle ne correspond à votre recherche ou filtre actuel.</p>'
+        : '<p class="voice-status">No rules match your current search or filter.</p>';
       return;
     }
+
+    const stepLabel = isFr ? "Étape pratique suivante :" : "Practical Next Step:";
 
     filtered.forEach((rule) => {
       const card = document.createElement("div");
@@ -554,7 +621,7 @@
         <span class="badge ${statusCls}">${badgeLabelForStatus(rule.status)}</span>
         <h3 style="margin:4px 0 6px 0; font-size:1.08rem;">${rule.title} <span style="font-weight:500; font-size:0.88rem; color:#475569;">(${rule.citation})</span></h3>
         <p style="margin:0 0 6px 0;">${rule.summary}</p>
-        <p style="margin:0; font-size:0.93rem;"><strong>Practical Next Step:</strong> ${rule.action}</p>
+        <p style="margin:0; font-size:0.93rem;"><strong>${stepLabel}</strong> ${rule.action}</p>
       `;
       container.appendChild(card);
     });
@@ -619,6 +686,8 @@
     }
 
     sampleButtons.forEach((btn) => {
+      if (btn.getAttribute("data-sample-bound") === "true") return;
+      btn.setAttribute("data-sample-bound", "true");
       btn.addEventListener("click", () => {
         const sample = btn.getAttribute("data-sample") || "";
         if (textarea) {
@@ -643,15 +712,32 @@
       });
     });
 
+    window.addEventListener("navigator:languagechange", () => {
+      updateProvinceBanner();
+      renderEncyclopedia();
+      if (textarea && textarea.value.trim()) {
+        const resultsPanel = document.getElementById("results-panel");
+        if (resultsPanel && resultsPanel.classList.contains("active")) {
+          renderResults(scoreRules(textarea.value), textarea.value);
+        }
+      }
+    });
+
     updateProvinceBanner();
     renderEncyclopedia();
   }
-window.toggleLang = function() {
-  const current = document.documentElement.lang || 'en';
-  const target = (current === 'en') ? 'fr' : 'en';
-  document.documentElement.lang = target;
-  window.APP_LANG = target;
-};
+
+  window.toggleLang = function () {
+    const current = document.documentElement.lang || "en";
+    const target = current === "en" ? "fr" : "en";
+    if (typeof window.setNavigatorLanguage === "function") {
+      window.setNavigatorLanguage(target);
+    } else {
+      document.documentElement.lang = target;
+      window.APP_LANG = target;
+    }
+  };
+
   window.APP_CHUNKS.matcherEngine = true;
   window.CANADA_NAVIGATOR_MATCHER = {
     PROVINCE_CONFIG,
