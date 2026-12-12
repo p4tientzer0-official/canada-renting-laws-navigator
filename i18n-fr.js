@@ -26,6 +26,9 @@
       sampleChip1: "Sample: Security Deposit Cap",
       sampleChip2: "Sample: No-Pets & Pet Deposit",
       sampleChip3: "Sample: Rent Increase & Renewal",
+      sampleQuery1: "How much security deposit or damage deposit can a landlord legally require?",
+      sampleQuery2: "My lease has a strict no pets clause and the landlord wants a pet damage deposit.",
+      sampleQuery3: "My landlord says I have to sign a new lease with a 5% rent increase or move out at the end of my fixed term.",
       clarifyTitle: "A Little More Context Will Give You an Exact Answer",
       clarifyIntro: "Your scenario is missing a few details that change how provincial law applies. Instead of guessing, please tap the options that match your situation or add a short note above:",
       clarifyRecheck: "Update & Re-Check",
@@ -92,6 +95,9 @@
       sampleChip1: "Exemple : Plafond du dépôt de garantie",
       sampleChip2: "Exemple : Interdiction d’animaux et dépôt",
       sampleChip3: "Exemple : Hausse de loyer et renouvellement",
+      sampleQuery1: "Quel dépôt de garantie ou dépôt pour dommages un propriétaire peut-il légalement exiger ?",
+      sampleQuery2: "Mon bail contient une clause stricte interdisant les animaux et le propriétaire exige un dépôt pour animal.",
+      sampleQuery3: "Mon propriétaire dit que je dois signer un nouveau bail avec une hausse de loyer de 5 % ou quitter à la fin du bail.",
       clarifyTitle: "Quelques précisions permettront une réponse exacte",
       clarifyIntro: "Il manque certains détails qui changent l’application de la loi provinciale ou territoriale. Sélectionnez les options qui correspondent à votre situation ou ajoutez une courte note ci-dessus :",
       clarifyRecheck: "Mettre à jour et revérifier",
@@ -171,6 +177,14 @@
       }
     }
 
+    var sampleNodes = document.querySelectorAll("[data-sample-key]");
+    for (var s = 0; s < sampleNodes.length; s++) {
+      var sKey = sampleNodes[s].getAttribute("data-sample-key");
+      if (dict[sKey] !== undefined) {
+        sampleNodes[s].setAttribute("data-sample", dict[sKey]);
+      }
+    }
+
     var provinceSelect = document.getElementById("province-select");
     if (provinceSelect && dict.provinces) {
       var opts = provinceSelect.options;
@@ -208,13 +222,40 @@
   window.setNavigatorLanguage = applyLanguage;
   window.getNavigatorLanguage = function () { return currentLang; };
 
+  function initSampleButtons() {
+    var sampleBtns = document.querySelectorAll("[data-sample]");
+    var inputBox = document.getElementById("scenario-input");
+    var analyzeBtn = document.getElementById("btn-analyze");
+    if (!inputBox || !sampleBtns.length) return;
+
+    for (var i = 0; i < sampleBtns.length; i++) {
+      (function (btn) {
+        if (btn.getAttribute("data-sample-bound") === "true") return;
+        btn.setAttribute("data-sample-bound", "true");
+        btn.addEventListener("click", function () {
+          var text = btn.getAttribute("data-sample") || "";
+          inputBox.value = text;
+          inputBox.focus();
+          try {
+            inputBox.dispatchEvent(new Event("input", { bubbles: true }));
+          } catch (e) {}
+          if (analyzeBtn) {
+            analyzeBtn.click();
+          }
+        });
+      })(sampleBtns[i]);
+    }
+  }
+
   function initToggle() {
     var toggleBtn = document.getElementById("lang-toggle");
-    if (!toggleBtn) return;
-    toggleBtn.addEventListener("click", function () {
-      var nextLang = currentLang === "en" ? "fr" : "en";
-      applyLanguage(nextLang);
-    });
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", function () {
+        var nextLang = currentLang === "en" ? "fr" : "en";
+        applyLanguage(nextLang);
+      });
+    }
+    initSampleButtons();
   }
 
   if (document.readyState === "loading") {
