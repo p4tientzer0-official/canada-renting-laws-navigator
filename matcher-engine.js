@@ -646,7 +646,12 @@
     updateProvinceBanner();
     renderEncyclopedia();
   }
-
+window.toggleLang = function() {
+  const current = document.documentElement.lang || 'en';
+  const target = (current === 'en') ? 'fr' : 'en';
+  document.documentElement.lang = target;
+  window.APP_LANG = target;
+};
   window.APP_CHUNKS.matcherEngine = true;
   window.CANADA_NAVIGATOR_MATCHER = {
     PROVINCE_CONFIG,
