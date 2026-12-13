@@ -1,12 +1,16 @@
 /* ==========================================================================
-   CANADA RENTING LAWS NAVIGATOR — OPTIONAL TUTORIAL & BILINGUAL GATE (tutorial.js)
-   Features: Instant EN/FR Switch on Welcome Disclaimer + 4-Step Walkthrough
+   CANADA RENTING LAWS NAVIGATOR — BILINGUAL DISCLAIMER & TUTORIAL (tutorial.js)
+   Features:
+   - Welcome Disclaimer Pocket Accessibility Strip (EN/FR, 🔍 -/+, 🔊 Read, ⏹ Stop)
+   - Synced 100%–200% Zoom & Session-Locked Speech Kill-Switch Integration
+   - Optional Post-Disclaimer 4-Step Bilingual Walkthrough
    Zero-Data Client-Side Only (No Cookies, No LocalStorage)
    ========================================================================== */
 (function () {
   "use strict";
 
   var stepIdx = 0;
+  var fallbackZoom = 100;
 
   function getLang() {
     if (typeof window.getNavigatorLanguage === "function") {
@@ -15,7 +19,71 @@
     return document.documentElement.lang === "fr" ? "fr" : "en";
   }
 
+  function getCurrentZoom() {
+    if (window.NAVIGATOR_A11Y && typeof window.NAVIGATOR_A11Y.getZoom === "function") {
+      return window.NAVIGATOR_A11Y.getZoom();
+    }
+    return fallbackZoom;
+  }
+
+  function adjustZoom(delta) {
+    var next;
+    if (window.NAVIGATOR_A11Y) {
+      next = delta > 0 ? window.NAVIGATOR_A11Y.stepUp() : window.NAVIGATOR_A11Y.stepDown();
+    } else {
+      fallbackZoom = Math.max(100, Math.min(200, fallbackZoom + delta));
+      document.documentElement.style.fontSize = fallbackZoom + "%";
+      next = fallbackZoom;
+    }
+    syncAllZoomIndicators(next);
+  }
+
+  function syncAllZoomIndicators(zoomVal) {
+    var z = zoomVal || getCurrentZoom();
+    var modalZoomLabel = document.getElementById("modal-zoom-label");
+    var modalZoomDown = document.getElementById("modal-zoom-down");
+    var modalZoomUp = document.getElementById("modal-zoom-up");
+    var tutZoomLabel = document.getElementById("tut-zoom-label");
+    var tutZoomDown = document.getElementById("tut-zoom-down");
+    var tutZoomUp = document.getElementById("tut-zoom-up");
+
+    if (modalZoomLabel) modalZoomLabel.textContent = z + "%";
+    if (modalZoomDown) modalZoomDown.disabled = z <= 100;
+    if (modalZoomUp) modalZoomUp.disabled = z >= 200;
+
+    if (tutZoomLabel) tutZoomLabel.textContent = z + "%";
+    if (tutZoomDown) tutZoomDown.disabled = z <= 100;
+    if (tutZoomUp) tutZoomUp.disabled = z >= 200;
+  }
+
+  function stopSpeech(silent) {
+    if (window.NAVIGATOR_SPEECH && typeof window.NAVIGATOR_SPEECH.stopSpeaking === "function") {
+      window.NAVIGATOR_SPEECH.stopSpeaking(Boolean(silent));
+    } else if ("speechSynthesis" in window && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+  }
+
+  function speakPopupText(text) {
+    if (!text) return;
+    if (window.NAVIGATOR_SPEECH && typeof window.NAVIGATOR_SPEECH.speakText === "function") {
+      window.NAVIGATOR_SPEECH.speakText(text);
+      return;
+    }
+    // Fallback if accessibility.js has not loaded yet
+    stopSpeech(true);
+    if ("speechSynthesis" in window && typeof window.SpeechSynthesisUtterance !== "undefined") {
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = getLang() === "fr" ? "fr-CA" : "en-CA";
+      u.rate = 0.96;
+      window.speechSynthesis.speak(u);
+    }
+  }
+
   function switchLanguageAnywhere(targetLang) {
+    stopSpeech(true);
     if (typeof window.setNavigatorLanguage === "function") {
       window.setNavigatorLanguage(targetLang);
     } else {
@@ -38,7 +106,7 @@
       },
       {
         title: "Step 3 of 4: Text Zoom (Up to 200%) & Tap-to-Read Audio",
-        body: "Use '+25% Size' at the top to enlarge text up to 200%, or tap 'Tap Section to Read' and click any rule card to listen aloud and stop audio anytime."
+        body: "Use '+25%' at the top to enlarge text up to 200%, or tap 'Tap Section to Read' and click any rule card to listen aloud and stop audio anytime."
       },
       {
         title: "Step 4 of 4: 100% Private on Your Phone",
@@ -56,7 +124,7 @@
       },
       {
         title: "Étape 3 sur 4 : Zoom jusqu'à 200 % et lecture audio",
-        body: "Utilisez « +25 % Taille » pour agrandir le texte jusqu'à 200 %, ou touchez « Choisir quoi lire » puis une carte pour l'écouter et arrêter l'audio à tout moment."
+        body: "Utilisez « +25 % » pour agrandir le texte jusqu'à 200 %, ou touchez « Choisir quoi lire » puis une carte pour l'écouter et arrêter l'audio à tout moment."
       },
       {
         title: "Étape 4 sur 4 : 100 % confidentiel sur votre téléphone",
@@ -64,6 +132,24 @@
       }
     ]
   };
+
+  function buildModalA11yBarHtml(lang, prefix, readLabel) {
+    var z = getCurrentZoom();
+    var switchLabel = lang === "fr" ? "English (EN)" : "Français (FR)";
+    var stopLabel = lang === "fr" ? "⏹ Arrêter" : "⏹ Stop";
+    return [
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin-bottom:12px;">',
+      '  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">',
+      '    <button type="button" id="' + prefix + '-zoom-down" style="padding:5px 9px;border-radius:6px;border:1px solid #94a3b8;background:#ffffff;color:#0f172a;font-weight:700;cursor:pointer;font-size:0.85rem;" aria-label="Decrease text size">🔍 −</button>',
+      '    <span id="' + prefix + '-zoom-label" style="font-weight:700;font-size:0.85rem;min-width:42px;text-align:center;">' + z + '%</span>',
+      '    <button type="button" id="' + prefix + '-zoom-up" style="padding:5px 9px;border-radius:6px;border:1px solid #94a3b8;background:#ffffff;color:#0f172a;font-weight:700;cursor:pointer;font-size:0.85rem;" aria-label="Increase text size">🔍 +</button>',
+      '    <button type="button" id="' + prefix + '-read-btn" style="padding:5px 10px;border-radius:6px;border:1px solid #0f4c81;background:#eff6ff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.85rem;">' + readLabel + '</button>',
+      '    <button type="button" id="' + prefix + '-stop-btn" style="padding:5px 10px;border-radius:6px;border:1px solid #991b1b;background:#b91c1c;color:#ffffff;font-weight:700;cursor:pointer;font-size:0.85rem;">' + stopLabel + '</button>',
+      '  </div>',
+      '  <button type="button" id="' + prefix + '-lang-switch" style="padding:5px 10px;border-radius:6px;border:1px solid #0f4c81;background:#ffffff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.85rem;">' + switchLabel + '</button>',
+      '</div>'
+    ].join("");
+  }
 
   function renderModal(htmlContent) {
     var overlay = document.getElementById("nav-tutorial-overlay");
@@ -77,33 +163,31 @@
       document.body.appendChild(overlay);
     }
     overlay.innerHTML = [
-      '<div style="background:#ffffff;color:#0f172a;max-width:480px;width:100%;border-radius:14px;padding:22px;box-shadow:0 12px 30px rgba(0,0,0,0.28);border:1px solid #cbd5e1;">',
+      '<div style="background:#ffffff;color:#0f172a;max-width:500px;width:100%;max-height:90vh;overflow-y:auto;border-radius:14px;padding:20px;box-shadow:0 12px 30px rgba(0,0,0,0.28);border:1px solid #cbd5e1;">',
       htmlContent,
       "</div>"
     ].join("");
   }
 
   function closeModal() {
+    stopSpeech(true);
     var overlay = document.getElementById("nav-tutorial-overlay");
     if (overlay) overlay.remove();
   }
 
   function showTutorialStep(index) {
+    stopSpeech(true);
     var lang = getLang();
     var steps = TUTORIAL_STEPS[lang];
     stepIdx = Math.max(0, Math.min(steps.length - 1, index));
     var current = steps[stepIdx];
     var isLast = stepIdx === steps.length - 1;
     var switchTarget = lang === "fr" ? "en" : "fr";
-    var switchLabel = lang === "fr" ? "English (EN)" : "Français (FR)";
+    var readLabel = lang === "fr" ? "🔊 Lire l'étape" : "🔊 Read Step";
 
     renderModal([
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">',
-      '<h3 style="margin:0;color:#0f4c81;font-size:1.12rem;">' + current.title + "</h3>",
-      '<button type="button" id="tut-lang-switch" style="padding:4px 10px;border-radius:6px;border:1px solid #0f4c81;background:#eff6ff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.85rem;">' +
-        switchLabel +
-        "</button>",
-      "</div>",
+      buildModalA11yBarHtml(lang, "tut", readLabel),
+      '<h3 style="margin:0 0 8px 0;color:#0f4c81;font-size:1.12rem;">' + current.title + "</h3>",
       '<p style="line-height:1.55;margin-bottom:18px;">' + current.body + "</p>",
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
       '<button type="button" id="tut-close" class="a11y-btn" style="padding:8px 12px;border-radius:8px;cursor:pointer;">' +
@@ -122,6 +206,14 @@
       "</div>"
     ].join(""));
 
+    syncAllZoomIndicators();
+
+    document.getElementById("tut-zoom-down").onclick = function () { adjustZoom(-25); };
+    document.getElementById("tut-zoom-up").onclick = function () { adjustZoom(25); };
+    document.getElementById("tut-read-btn").onclick = function () {
+      speakPopupText(current.title + ". " + current.body);
+    };
+    document.getElementById("tut-stop-btn").onclick = function () { stopSpeech(false); };
     document.getElementById("tut-lang-switch").onclick = function () {
       switchLanguageAnywhere(switchTarget);
       showTutorialStep(stepIdx);
@@ -140,24 +232,20 @@
   }
 
   function askOptionalTutorialAfterDisclaimer() {
+    stopSpeech(true);
     var lang = getLang();
     var switchTarget = lang === "fr" ? "en" : "fr";
-    var switchLabel = lang === "fr" ? "English (EN)" : "Français (FR)";
-
-    renderModal([
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">',
-      '<h3 style="margin:0;color:#0f4c81;font-size:1.12rem;">',
-      lang === "fr" ? "Voulez-vous voir le tutoriel rapide ?" : "Would you like a quick tutorial?",
-      "</h3>",
-      '<button type="button" id="tut-ask-lang-switch" style="padding:4px 10px;border-radius:6px;border:1px solid #0f4c81;background:#eff6ff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.85rem;">' +
-        switchLabel +
-        "</button>",
-      "</div>",
-      '<p style="line-height:1.55;margin-bottom:18px;">',
+    var readLabel = lang === "fr" ? "🔊 Lire" : "🔊 Read";
+    var promptTitle = lang === "fr" ? "Voulez-vous voir le tutoriel rapide ?" : "Would you like a quick tutorial?";
+    var promptBody =
       lang === "fr"
         ? "Découvrez en 30 secondes comment rechercher vos droits, agrandir le texte jusqu'à 200 % et écouter les règles à voix haute."
-        : "Take a 30-second tour of how to look up renting rules, zoom text up to 200%, and tap any section to listen aloud.",
-      "</p>",
+        : "Take a 30-second tour of how to look up renting rules, zoom text up to 200%, and tap any section to listen aloud.";
+
+    renderModal([
+      buildModalA11yBarHtml(lang, "tut", readLabel),
+      '<h3 style="margin:0 0 8px 0;color:#0f4c81;font-size:1.12rem;">' + promptTitle + "</h3>",
+      '<p style="line-height:1.55;margin-bottom:18px;">' + promptBody + "</p>",
       '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">',
       '<button type="button" id="tut-skip-btn" class="a11y-btn" style="padding:9px 14px;border-radius:8px;cursor:pointer;">' +
         (lang === "fr" ? "Non, continuer" : "No, Skip to App") +
@@ -168,7 +256,15 @@
       "</div>"
     ].join(""));
 
-    document.getElementById("tut-ask-lang-switch").onclick = function () {
+    syncAllZoomIndicators();
+
+    document.getElementById("tut-zoom-down").onclick = function () { adjustZoom(-25); };
+    document.getElementById("tut-zoom-up").onclick = function () { adjustZoom(25); };
+    document.getElementById("tut-read-btn").onclick = function () {
+      speakPopupText(promptTitle + ". " + promptBody);
+    };
+    document.getElementById("tut-stop-btn").onclick = function () { stopSpeech(false); };
+    document.getElementById("tut-lang-switch").onclick = function () {
       switchLanguageAnywhere(switchTarget);
       askOptionalTutorialAfterDisclaimer();
     };
@@ -183,12 +279,34 @@
   };
   window.askNavigatorTutorial = askOptionalTutorialAfterDisclaimer;
 
+  function getWelcomeDisclaimerText() {
+    var modalTitle = document.querySelector('[data-i18n="modalTitle"]');
+    var modalBody = document.querySelector('[data-i18n="modalBody"]');
+    var t = modalTitle ? modalTitle.textContent.trim() : "";
+    var b = modalBody ? modalBody.textContent.trim() : "";
+    return (t ? t + ". " : "") + b;
+  }
+
   function updateWelcomeDisclaimerLanguage() {
     var isFr = getLang() === "fr";
     var switchBtn = document.getElementById("modal-disclaimer-lang-switch");
+    var readBtn = document.getElementById("modal-read-disclaimer");
+    var stopBtn = document.getElementById("modal-stop-disclaimer");
+    var modalTutLink = document.getElementById("modal-disclaimer-tutorial-link");
+
     if (switchBtn) {
       switchBtn.textContent = isFr ? "Switch to English (EN)" : "Passer en français (FR)";
     }
+    if (readBtn) {
+      readBtn.textContent = isFr ? "🔊 Lire l'avis" : "🔊 Read Disclaimer";
+    }
+    if (stopBtn) {
+      stopBtn.textContent = isFr ? "⏹ Arrêter" : "⏹ Stop";
+    }
+    if (modalTutLink) {
+      modalTutLink.textContent = isFr ? "? Tutoriel" : "? Tutorial";
+    }
+
     var modalTitle = document.querySelector('[data-i18n="modalTitle"]');
     var modalBody = document.querySelector('[data-i18n="modalBody"]');
     var modalNoBtn = document.querySelector('[data-i18n="modalNoBtn"]');
@@ -212,8 +330,82 @@
     if (modalLink) modalLink.textContent = label;
   }
 
+  function mountWelcomeDisclaimerControls() {
+    var modalTitle = document.querySelector('[data-i18n="modalTitle"]');
+    var modalBody = document.querySelector('[data-i18n="modalBody"]');
+    var modalContainer = (modalTitle && modalTitle.parentElement) || (modalBody && modalBody.parentElement);
+    if (!modalContainer || document.getElementById("modal-a11y-strip")) return;
+
+    var isFr = getLang() === "fr";
+    var z = getCurrentZoom();
+
+    var strip = document.createElement("div");
+    strip.id = "modal-a11y-strip";
+    strip.setAttribute("role", "region");
+    strip.setAttribute("aria-label", "Disclaimer Accessibility and Language Controls");
+    strip.style.cssText =
+      "display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin-bottom:12px;";
+
+    strip.innerHTML = [
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">',
+      '  <button type="button" id="modal-zoom-down" style="padding:5px 9px;border-radius:6px;border:1px solid #94a3b8;background:#ffffff;color:#0f172a;font-weight:700;cursor:pointer;font-size:0.85rem;" aria-label="Decrease disclaimer text size">🔍 −</button>',
+      '  <span id="modal-zoom-label" style="font-weight:700;font-size:0.85rem;min-width:42px;text-align:center;">' + z + '%</span>',
+      '  <button type="button" id="modal-zoom-up" style="padding:5px 9px;border-radius:6px;border:1px solid #94a3b8;background:#ffffff;color:#0f172a;font-weight:700;cursor:pointer;font-size:0.85rem;" aria-label="Increase disclaimer text size">🔍 +</button>',
+      '  <button type="button" id="modal-read-disclaimer" style="padding:5px 10px;border-radius:6px;border:1px solid #0f4c81;background:#eff6ff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.85rem;">' +
+        (isFr ? "🔊 Lire l'avis" : "🔊 Read Disclaimer") +
+      '</button>',
+      '  <button type="button" id="modal-stop-disclaimer" style="padding:5px 10px;border-radius:6px;border:1px solid #991b1b;background:#b91c1c;color:#ffffff;font-weight:700;cursor:pointer;font-size:0.85rem;">' +
+        (isFr ? "⏹ Arrêter" : "⏹ Stop") +
+      '</button>',
+      '</div>',
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">',
+      '  <button type="button" id="modal-disclaimer-lang-switch" style="padding:5px 10px;border-radius:6px;border:1px solid #0f4c81;background:#ffffff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.85rem;">' +
+        (isFr ? "Switch to English (EN)" : "Passer en français (FR)") +
+      '</button>',
+      '  <button type="button" id="modal-disclaimer-tutorial-link" style="padding:5px 10px;border-radius:6px;border:1px solid #0f4c81;background:#f8fafc;color:#0f4c81;font-weight:600;cursor:pointer;font-size:0.85rem;">' +
+        (isFr ? "? Tutoriel" : "? Tutorial") +
+      '</button>',
+      '</div>'
+    ].join("");
+
+    modalContainer.insertBefore(strip, modalContainer.firstChild);
+
+    document.getElementById("modal-zoom-down").addEventListener("click", function (e) {
+      e.preventDefault();
+      adjustZoom(-25);
+    });
+
+    document.getElementById("modal-zoom-up").addEventListener("click", function (e) {
+      e.preventDefault();
+      adjustZoom(25);
+    });
+
+    document.getElementById("modal-read-disclaimer").addEventListener("click", function (e) {
+      e.preventDefault();
+      speakPopupText(getWelcomeDisclaimerText());
+    });
+
+    document.getElementById("modal-stop-disclaimer").addEventListener("click", function (e) {
+      e.preventDefault();
+      stopSpeech(false);
+    });
+
+    document.getElementById("modal-disclaimer-lang-switch").addEventListener("click", function (e) {
+      e.preventDefault();
+      var nextLang = getLang() === "fr" ? "en" : "fr";
+      switchLanguageAnywhere(nextLang);
+    });
+
+    document.getElementById("modal-disclaimer-tutorial-link").addEventListener("click", function (e) {
+      e.preventDefault();
+      showTutorialStep(0);
+    });
+
+    syncAllZoomIndicators();
+  }
+
   function initTutorialHooks() {
-    // 1. Add '? Tutorial' button inside the top legal disclaimer notice
+    // 1. Add '? Tutorial' button inside the top legal disclaimer notice on the main screen
     var topNotice =
       document.querySelector('[data-i18n-html="topLegalNoticeHtml"]') ||
       document.querySelector(".top-legal-notice");
@@ -231,41 +423,19 @@
       topNotice.appendChild(topBtn);
     }
 
-    // 2. Add BOTH a 'Passer en français (FR) / Switch to English (EN)' button AND '? Tutorial' button right inside the welcome disclaimer popup
-    var modalBody = document.querySelector('[data-i18n="modalBody"]');
-    if (modalBody && modalBody.parentElement) {
-      if (!document.getElementById("modal-disclaimer-lang-switch")) {
-        var langBtn = document.createElement("button");
-        langBtn.id = "modal-disclaimer-lang-switch";
-        langBtn.type = "button";
-        langBtn.style.cssText =
-          "display:inline-block;margin-top:8px;margin-right:8px;padding:6px 12px;border-radius:6px;border:1px solid #0f4c81;background:#eff6ff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.9rem;";
-        langBtn.textContent = getLang() === "fr" ? "Switch to English (EN)" : "Passer en français (FR)";
-        langBtn.onclick = function (e) {
-          e.preventDefault();
-          var nextLang = getLang() === "fr" ? "en" : "fr";
-          switchLanguageAnywhere(nextLang);
-        };
-        modalBody.parentElement.insertBefore(langBtn, modalBody.nextSibling);
-      }
+    // 2. Mount the Pocket Accessibility Strip (🔍 -, 🔍 +, 🔊 Read, ⏹ Stop, FR/EN, ? Tutorial) on the Welcome Disclaimer
+    mountWelcomeDisclaimerControls();
 
-      if (!document.getElementById("modal-disclaimer-tutorial-link")) {
-        var modalBtn = document.createElement("button");
-        modalBtn.id = "modal-disclaimer-tutorial-link";
-        modalBtn.type = "button";
-        modalBtn.style.cssText =
-          "display:inline-block;margin-top:8px;padding:6px 12px;border-radius:6px;border:1px solid #0f4c81;background:#f8fafc;color:#0f4c81;font-weight:600;cursor:pointer;font-size:0.9rem;";
-        modalBtn.textContent = getLang() === "fr" ? "? Tutoriel" : "? Tutorial";
-        modalBtn.onclick = function (e) {
-          e.preventDefault();
-          showTutorialStep(0);
-        };
-        var anchorEl = document.getElementById("modal-disclaimer-lang-switch") || modalBody;
-        anchorEl.parentElement.insertBefore(modalBtn, anchorEl.nextSibling);
-      }
+    // 3. Stop disclaimer speech if user clicks 'No — Go to Official Authority'
+    var noBtn = document.querySelector('[data-i18n="modalNoBtn"]');
+    if (noBtn && noBtn.getAttribute("data-a11y-stop-hooked") !== "true") {
+      noBtn.setAttribute("data-a11y-stop-hooked", "true");
+      noBtn.addEventListener("click", function () {
+        stopSpeech(true);
+      });
     }
 
-    // 3. When the user clicks 'Yes, I Understand' / 'Oui, je comprends' on the welcome disclaimer, ask if they want the tutorial
+    // 4. When the user clicks 'Yes, I Understand' / 'Oui, je comprends', stop disclaimer speech and ask if they want the tutorial
     var yesBtn =
       document.querySelector('[data-i18n="modalYesBtn"]') ||
       document.getElementById("disclaimer-yes") ||
@@ -273,6 +443,7 @@
     if (yesBtn && yesBtn.getAttribute("data-tutorial-hooked") !== "true") {
       yesBtn.setAttribute("data-tutorial-hooked", "true");
       yesBtn.addEventListener("click", function () {
+        stopSpeech(true);
         setTimeout(askOptionalTutorialAfterDisclaimer, 120);
       });
     }
@@ -280,6 +451,10 @@
     window.addEventListener("navigator:languagechange", function () {
       updateWelcomeDisclaimerLanguage();
       updateTutorialLinksLanguage();
+    });
+
+    window.addEventListener("navigator:zoomchange", function (e) {
+      syncAllZoomIndicators(e && e.detail ? e.detail.zoom : getCurrentZoom());
     });
   }
 
