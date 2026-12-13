@@ -1,6 +1,9 @@
 /* ==========================================================================
-   CANADA RENTING LAWS NAVIGATOR — ACCESSIBILITY MODULE (accessibility.js)
-   Features: 25% Text Zoom (100% to 200%) + Tap-to-Read Start/Stop Speech
+   CANADA RENTING LAWS NAVIGATOR — ACCESSIBILITY & SPEECH KILL-SWITCH MODULE
+   Features:
+   - Session-Locked Speech Engine (Stops Dead on Tap; Never Skips Paragraphs)
+   - 25% Text Zoom (100% to 200%) + Shared API for Disclaimer & Tutorial
+   - Tap-to-Read Section Selection + Bilingual EN/FR Voice Auto-Selection
    Zero-Data Client-Side Only (No Cookies, No LocalStorage)
    ========================================================================== */
 (function () {
@@ -10,11 +13,195 @@
   var tapToReadActive = false;
   var activeHighlightEl = null;
 
+  // Global speech session lock: incrementing this immediately invalidates all queued chunks
+  var speechSessionId = 0;
+  var speechQueue = [];
+  var isSpeakingNow = false;
+
   function getLang() {
     if (typeof window.getNavigatorLanguage === "function") {
       return window.getNavigatorLanguage() === "fr" ? "fr" : "en";
     }
     return document.documentElement.lang === "fr" ? "fr" : "en";
+  }
+
+  function setVoiceStatus(msg) {
+    var statusEl = document.getElementById("voice-status");
+    if (statusEl) {
+      statusEl.textContent = msg;
+    }
+  }
+
+  function clearHighlight() {
+    if (activeHighlightEl) {
+      activeHighlightEl.classList.remove("tts-speaking-highlight");
+      activeHighlightEl = null;
+    }
+  }
+
+  function stopAllNavigatorSpeech(silent) {
+    speechSessionId += 1;
+    speechQueue = [];
+    isSpeakingNow = false;
+    clearHighlight();
+
+    if ("speechSynthesis" in window && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (e) {}
+      // Flush stubborn mobile Firefox / Android TTS sentence buffers
+      setTimeout(function () {
+        if (!isSpeakingNow && window.speechSynthesis) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+      }, 50);
+      setTimeout(function () {
+        if (!isSpeakingNow && window.speechSynthesis) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+      }, 150);
+    }
+
+    if (!silent) {
+      setVoiceStatus(getLang() === "fr" ? "Lecture arrêtée." : "Audio stopped.");
+    }
+  }
+
+  function splitIntoSpeechChunks(rawText) {
+    var cleaned = String(rawText || "")
+      .replace(/\r\n/g, "\n")
+      .replace(/[ \t]+/g, " ")
+      .trim();
+    if (!cleaned) return [];
+
+    // Split by paragraph breaks first, then split long paragraphs at sentence boundaries
+    var paragraphs = cleaned.split(/\n+/);
+    var chunks = [];
+
+    for (var i = 0; i < paragraphs.length; i++) {
+      var para = paragraphs[i].trim();
+      if (!para) continue;
+
+      if (para.length <= 220) {
+        chunks.push(para);
+      } else {
+        var sentences = para.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [para];
+        var buffer = "";
+        for (var j = 0; j < sentences.length; j++) {
+          var s = sentences[j].trim();
+          if (!s) continue;
+          if ((buffer + " " + s).trim().length <= 220) {
+            buffer = (buffer ? buffer + " " : "") + s;
+          } else {
+            if (buffer) chunks.push(buffer);
+            buffer = s;
+          }
+        }
+        if (buffer) chunks.push(buffer);
+      }
+    }
+    return chunks;
+  }
+
+  function pickVoiceForLang(lang) {
+    if (!("speechSynthesis" in window) || !window.speechSynthesis.getVoices) return null;
+    var voices = window.speechSynthesis.getVoices() || [];
+    var targetPrefix = lang === "fr" ? "fr" : "en";
+    var preferredLocale = lang === "fr" ? "fr-CA" : "en-CA";
+
+    return (
+      voices.find(function (v) { return v.lang === preferredLocale; }) ||
+      voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf(targetPrefix) === 0; }) ||
+      null
+    );
+  }
+
+  function playNextChunk(mySession, lang) {
+    // Hard abort if Stop was clicked or a newer speech request started
+    if (mySession !== speechSessionId) return;
+
+    if (!speechQueue.length) {
+      isSpeakingNow = false;
+      clearHighlight();
+      setVoiceStatus(lang === "fr" ? "Lecture terminée." : "Finished reading aloud.");
+      return;
+    }
+
+    var nextText = speechQueue.shift();
+    var utterance = new SpeechSynthesisUtterance(nextText);
+    utterance.lang = lang === "fr" ? "fr-CA" : "en-CA";
+    utterance.rate = 0.96;
+    utterance.pitch = 1.0;
+
+    var chosenVoice = pickVoiceForLang(lang);
+    if (chosenVoice) {
+      utterance.voice = chosenVoice;
+    }
+
+    utterance.onstart = function () {
+      if (mySession !== speechSessionId) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        return;
+      }
+      isSpeakingNow = true;
+      setVoiceStatus(lang === "fr" ? "Lecture à voix haute..." : "Reading aloud...");
+    };
+
+    utterance.onend = function () {
+      // CRITICAL: If Stop was pressed, mySession !== speechSessionId, so NEVER advance
+      if (mySession !== speechSessionId) return;
+      setTimeout(function () {
+        if (mySession !== speechSessionId) return;
+        playNextChunk(mySession, lang);
+      }, 35);
+    };
+
+    utterance.onerror = function () {
+      if (mySession !== speechSessionId) return;
+      stopAllNavigatorSpeech(true);
+    };
+
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      stopAllNavigatorSpeech(true);
+    }
+  }
+
+  function speakText(text, highlightEl) {
+    var lang = getLang();
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance === "undefined") {
+      setVoiceStatus(
+        lang === "fr"
+          ? "La lecture vocale n'est pas prise en charge sur ce navigateur."
+          : "Read-aloud is not supported in this browser."
+      );
+      return;
+    }
+
+    stopAllNavigatorSpeech(true);
+
+    var chunks = splitIntoSpeechChunks(text);
+    if (!chunks.length) {
+      setVoiceStatus(lang === "fr" ? "Rien à lire pour le moment." : "Nothing to read aloud yet.");
+      return;
+    }
+
+    if (highlightEl) {
+      activeHighlightEl = highlightEl;
+      highlightEl.classList.add("tts-speaking-highlight");
+    }
+
+    speechQueue = chunks;
+    isSpeakingNow = true;
+    var mySession = speechSessionId;
+    playNextChunk(mySession, lang);
+  }
+
+  function speakElement(el) {
+    if (!el) return;
+    var text = (el.innerText || el.textContent || "").trim();
+    speakText(text, el);
   }
 
   function injectAccessibilityStyles() {
@@ -66,6 +253,7 @@
   function updateToolbarLabels() {
     var isFr = getLang() === "fr";
     var zoomLabel = document.getElementById("a11y-zoom-label");
+    var zoomDownBtn = document.getElementById("a11y-zoom-down");
     var zoomUpBtn = document.getElementById("a11y-zoom-up");
     var zoomResetBtn = document.getElementById("a11y-zoom-reset");
     var readStartBtn = document.getElementById("a11y-read-start");
@@ -74,11 +262,12 @@
     var tutBtn = document.getElementById("a11y-open-tutorial");
 
     if (zoomLabel) zoomLabel.textContent = (isFr ? "Taille : " : "Text: ") + zoomPercent + "%";
+    if (zoomDownBtn) zoomDownBtn.disabled = zoomPercent <= 100;
     if (zoomUpBtn) {
-      zoomUpBtn.textContent = isFr ? "+25 % Taille" : "+25% Size";
+      zoomUpBtn.textContent = isFr ? "🔍 +25 %" : "🔍 +25%";
       zoomUpBtn.disabled = zoomPercent >= 200;
     }
-    if (zoomResetBtn) zoomResetBtn.textContent = isFr ? "Réinitialiser 100 %" : "Reset 100%";
+    if (zoomResetBtn) zoomResetBtn.textContent = isFr ? "100 %" : "Reset 100%";
     if (readStartBtn) readStartBtn.textContent = isFr ? "▶ Lire les résultats" : "▶ Read Results";
     if (tapReadBtn) {
       tapReadBtn.classList.toggle("active-audio", tapToReadActive);
@@ -90,52 +279,53 @@
     if (tutBtn) tutBtn.textContent = isFr ? "? Tutoriel" : "? Tutorial";
   }
 
-  function applyZoom() {
+  function setZoomPercent(nextPercent) {
+    zoomPercent = Math.max(100, Math.min(200, nextPercent));
     document.documentElement.style.fontSize = zoomPercent + "%";
     updateToolbarLabels();
-  }
-
-  function stopSpeaking() {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    if (activeHighlightEl) {
-      activeHighlightEl.classList.remove("tts-speaking-highlight");
-      activeHighlightEl = null;
-    }
-  }
-
-  function speakElement(el) {
-    if (!("speechSynthesis" in window) || !el) return;
-    stopSpeaking();
-
-    var text = (el.innerText || el.textContent || "").trim();
-    if (!text) return;
-
-    activeHighlightEl = el;
-    el.classList.add("tts-speaking-highlight");
-
-    var utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = getLang() === "fr" ? "fr-CA" : "en-CA";
-    utterance.rate = 0.96;
-
-    utterance.onend = function () {
-      if (activeHighlightEl) {
-        activeHighlightEl.classList.remove("tts-speaking-highlight");
-        activeHighlightEl = null;
-      }
-    };
-    utterance.onerror = function () {
-      stopSpeaking();
-    };
-
-    window.speechSynthesis.speak(utterance);
+    try {
+      window.dispatchEvent(new CustomEvent("navigator:zoomchange", { detail: { zoom: zoomPercent } }));
+    } catch (e) {}
+    return zoomPercent;
   }
 
   function toggleTapToRead() {
     tapToReadActive = !tapToReadActive;
     document.body.classList.toggle("tap-to-read-mode", tapToReadActive);
     updateToolbarLabels();
+  }
+
+  function bindMainReadAloudButton() {
+    // Route the original 'Read Answer Aloud' (#btn-speak) button through our stoppable session engine
+    var speakBtn = document.getElementById("btn-speak");
+    if (speakBtn && speakBtn.getAttribute("data-a11y-hooked") !== "true") {
+      speakBtn.setAttribute("data-a11y-hooked", "true");
+      speakBtn.addEventListener(
+        "click",
+        function (e) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          var resultsList = document.getElementById("results-list");
+          var clarifyPanel = document.getElementById("clarification-panel");
+          var scenarioInput = document.getElementById("scenario-input");
+
+          if (resultsList && resultsList.innerText.trim()) {
+            speakElement(resultsList);
+          } else if (clarifyPanel && clarifyPanel.classList.contains("active")) {
+            speakElement(clarifyPanel);
+          } else if (scenarioInput && scenarioInput.value.trim()) {
+            speakText(scenarioInput.value, scenarioInput);
+          } else {
+            setVoiceStatus(
+              getLang() === "fr"
+                ? "Entrez une situation ou appuyez sur « Vérifier vos droits » d'abord."
+                : "Type or speak a scenario first, or tap 'Check My Rights'."
+            );
+          }
+        },
+        true
+      );
+    }
   }
 
   function mountAccessibilityBar() {
@@ -151,7 +341,8 @@
 
     bar.innerHTML = [
       '<span id="a11y-zoom-label" style="font-weight:700;font-size:0.92rem;">Text: 100%</span>',
-      '<button type="button" id="a11y-zoom-up" class="a11y-btn">+25% Size</button>',
+      '<button type="button" id="a11y-zoom-down" class="a11y-btn" aria-label="Decrease text size">🔍 −</button>',
+      '<button type="button" id="a11y-zoom-up" class="a11y-btn" aria-label="Increase text size">🔍 +25%</button>',
       '<button type="button" id="a11y-zoom-reset" class="a11y-btn">Reset 100%</button>',
       '<button type="button" id="a11y-read-start" class="a11y-btn">▶ Read Results</button>',
       '<button type="button" id="a11y-tap-read" class="a11y-btn">👆 Tap Section to Read</button>',
@@ -161,16 +352,16 @@
 
     container.insertBefore(bar, container.firstChild);
 
+    document.getElementById("a11y-zoom-down").addEventListener("click", function () {
+      setZoomPercent(zoomPercent - 25);
+    });
+
     document.getElementById("a11y-zoom-up").addEventListener("click", function () {
-      if (zoomPercent < 200) {
-        zoomPercent = Math.min(200, zoomPercent + 25);
-        applyZoom();
-      }
+      setZoomPercent(zoomPercent + 25);
     });
 
     document.getElementById("a11y-zoom-reset").addEventListener("click", function () {
-      zoomPercent = 100;
-      applyZoom();
+      setZoomPercent(100);
     });
 
     document.getElementById("a11y-read-start").addEventListener("click", function () {
@@ -182,9 +373,12 @@
     });
 
     document.getElementById("a11y-tap-read").addEventListener("click", toggleTapToRead);
-    document.getElementById("a11y-read-stop").addEventListener("click", stopSpeaking);
+    document.getElementById("a11y-read-stop").addEventListener("click", function () {
+      stopAllNavigatorSpeech(false);
+    });
 
     document.getElementById("a11y-open-tutorial").addEventListener("click", function () {
+      stopAllNavigatorSpeech(true);
       if (typeof window.openNavigatorTutorial === "function") {
         window.openNavigatorTutorial();
       }
@@ -202,9 +396,37 @@
       }
     });
 
-    window.addEventListener("navigator:languagechange", updateToolbarLabels);
+    // Stop speech immediately on Escape key or language switch
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        stopAllNavigatorSpeech(false);
+      }
+    });
+
+    window.addEventListener("navigator:languagechange", function () {
+      stopAllNavigatorSpeech(true);
+      updateToolbarLabels();
+    });
+
+    bindMainReadAloudButton();
     updateToolbarLabels();
   }
+
+  // Expose unified Speech & Zoom API for tutorial.js and welcome disclaimer
+  window.NAVIGATOR_SPEECH = {
+    speakText: speakText,
+    speakElement: speakElement,
+    stopSpeaking: stopAllNavigatorSpeech,
+    isSpeaking: function () { return isSpeakingNow; }
+  };
+
+  window.NAVIGATOR_A11Y = {
+    getZoom: function () { return zoomPercent; },
+    setZoom: setZoomPercent,
+    stepUp: function () { return setZoomPercent(zoomPercent + 25); },
+    stepDown: function () { return setZoomPercent(zoomPercent - 25); },
+    reset: function () { return setZoomPercent(100); }
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mountAccessibilityBar);
