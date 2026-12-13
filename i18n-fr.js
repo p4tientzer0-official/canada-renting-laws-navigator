@@ -68,10 +68,10 @@
         NL: "Newfoundland and Labrador (RTA, 2018 / Service NL)",
         NS: "Nova Scotia (RTA / Residential Tenancies)",
         PE: "Prince Edward Island (RTA / IRAC)",
-        QC: "Quebec (Civil Code of Québec / TAL)",
+        QC: "Quebec (Civil Code / TAL)",
         SK: "Saskatchewan (RTA, 2006 / ORT)",
         NT: "Northwest Territories (RTA / Rental Office)",
-        NU: "Nunavut (RTA / Residential Tenancies Office)",
+        NU: "Nunavut (RTA / Rental Office)",
         YT: "Yukon (RTA / Residential Tenancies Office)"
       }
     },
@@ -148,6 +148,12 @@
 
   var currentLang = "en";
 
+  var CHIP_TO_QUERY_MAP = {
+    sampleChip1: "sampleQuery1",
+    sampleChip2: "sampleQuery2",
+    sampleChip3: "sampleQuery3"
+  };
+
   function applyLanguage(lang) {
     var dict = window.NAVIGATOR_I18N[lang] ? window.NAVIGATOR_I18N[lang] : window.NAVIGATOR_I18N.en;
     currentLang = dict.langCode;
@@ -158,6 +164,9 @@
       var key = textNodes[i].getAttribute("data-i18n");
       if (dict[key] !== undefined) {
         textNodes[i].textContent = dict[key];
+      }
+      if (CHIP_TO_QUERY_MAP[key] && dict[CHIP_TO_QUERY_MAP[key]] !== undefined) {
+        textNodes[i].setAttribute("data-sample", dict[CHIP_TO_QUERY_MAP[key]]);
       }
     }
 
