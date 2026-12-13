@@ -2,7 +2,8 @@
    CANADA RENTING LAWS NAVIGATOR — ACCESSIBILITY & SPEECH KILL-SWITCH MODULE
    Features:
    - Session-Locked Speech Engine (Stops Dead on Tap; Never Skips Paragraphs)
-   - 25% Text Zoom (100% to 200%) + Shared API for Disclaimer & Tutorial
+   - Auto-Stop Safeguards (Province Change, New Search, Clear, Tab Hide, Escape)
+   - High-Contrast Mode Toggle (◐ Contrast) + 25% Text Zoom (100% to 200%)
    - Tap-to-Read Section Selection + Bilingual EN/FR Voice Auto-Selection
    Zero-Data Client-Side Only (No Cookies, No LocalStorage)
    ========================================================================== */
@@ -11,6 +12,7 @@
 
   var zoomPercent = 100;
   var tapToReadActive = false;
+  var highContrastActive = false;
   var activeHighlightEl = null;
 
   // Global speech session lock: incrementing this immediately invalidates all queued chunks
@@ -233,6 +235,7 @@
       ".a11y-btn:hover { background: #e2e8f0; }",
       ".a11y-btn:disabled { opacity: 0.5; cursor: not-allowed; }",
       ".a11y-btn.active-audio { background: #0f4c81; color: #ffffff; border-color: #0f4c81; }",
+      ".a11y-btn.active-contrast { background: #0f172a; color: #ffea00; border-color: #0f172a; }",
       ".a11y-btn.stop-audio { background: #b91c1c; color: #ffffff; border-color: #991b1b; }",
       ".tts-speaking-highlight {",
       "  outline: 3px solid #2563eb !important;",
@@ -245,6 +248,73 @@
       "body.tap-to-read-mode .card {",
       "  cursor: pointer;",
       "  border: 2px dashed #2563eb;",
+      "}",
+      "/* High-Contrast Mode (Zero-Storage Session Theme) */",
+      "body.high-contrast-mode,",
+      "body.high-contrast-mode .container,",
+      "body.high-contrast-mode header,",
+      "body.high-contrast-mode main,",
+      "body.high-contrast-mode footer,",
+      "body.high-contrast-mode .card,",
+      "body.high-contrast-mode .result-card,",
+      "body.high-contrast-mode .a11y-toolbar,",
+      "body.high-contrast-mode .top-legal-notice,",
+      "body.high-contrast-mode .privacy-banner,",
+      "body.high-contrast-mode #province-board-banner,",
+      "body.high-contrast-mode #modal-a11y-strip,",
+      "body.high-contrast-mode #nav-tutorial-overlay > div,",
+      "body.high-contrast-mode [role='dialog'] > div {",
+      "  background: #000000 !important;",
+      "  background-color: #000000 !important;",
+      "  color: #ffffff !important;",
+      "  border-color: #ffea00 !important;",
+      "}",
+      "body.high-contrast-mode h1,",
+      "body.high-contrast-mode h2,",
+      "body.high-contrast-mode h3,",
+      "body.high-contrast-mode strong,",
+      "body.high-contrast-mode a {",
+      "  color: #ffea00 !important;",
+      "}",
+      "body.high-contrast-mode p,",
+      "body.high-contrast-mode li,",
+      "body.high-contrast-mode label,",
+      "body.high-contrast-mode span {",
+      "  color: #ffffff !important;",
+      "}",
+      "body.high-contrast-mode button,",
+      "body.high-contrast-mode .a11y-btn {",
+      "  background: #000000 !important;",
+      "  color: #ffea00 !important;",
+      "  border: 2px solid #ffea00 !important;",
+      "}",
+      "body.high-contrast-mode button.stop-audio,",
+      "body.high-contrast-mode #modal-stop-disclaimer,",
+      "body.high-contrast-mode #tut-stop-btn {",
+      "  background: #b91c1c !important;",
+      "  color: #ffffff !important;",
+      "  border: 2px solid #ffea00 !important;",
+      "}",
+      "body.high-contrast-mode button.active-audio,",
+      "body.high-contrast-mode button.active-contrast {",
+      "  background: #ffea00 !important;",
+      "  color: #000000 !important;",
+      "  border: 2px solid #ffffff !important;",
+      "}",
+      "body.high-contrast-mode input,",
+      "body.high-contrast-mode textarea,",
+      "body.high-contrast-mode select {",
+      "  background: #000000 !important;",
+      "  color: #ffffff !important;",
+      "  border: 2px solid #ffea00 !important;",
+      "}",
+      "body.high-contrast-mode .tts-speaking-highlight {",
+      "  outline: 4px solid #38bdf8 !important;",
+      "  background-color: #0c4a6e !important;",
+      "}",
+      "body.high-contrast-mode *:focus-visible {",
+      "  outline: 3px solid #ffea00 !important;",
+      "  outline-offset: 2px !important;",
       "}"
     ].join("\n");
     document.head.appendChild(style);
@@ -256,6 +326,7 @@
     var zoomDownBtn = document.getElementById("a11y-zoom-down");
     var zoomUpBtn = document.getElementById("a11y-zoom-up");
     var zoomResetBtn = document.getElementById("a11y-zoom-reset");
+    var contrastBtn = document.getElementById("a11y-contrast-toggle");
     var readStartBtn = document.getElementById("a11y-read-start");
     var tapReadBtn = document.getElementById("a11y-tap-read");
     var readStopBtn = document.getElementById("a11y-read-stop");
@@ -268,6 +339,13 @@
       zoomUpBtn.disabled = zoomPercent >= 200;
     }
     if (zoomResetBtn) zoomResetBtn.textContent = isFr ? "100 %" : "Reset 100%";
+    if (contrastBtn) {
+      contrastBtn.classList.toggle("active-contrast", highContrastActive);
+      contrastBtn.setAttribute("aria-pressed", highContrastActive ? "true" : "false");
+      contrastBtn.textContent = isFr
+        ? (highContrastActive ? "◐ Contraste (Activé)" : "◐ Contraste")
+        : (highContrastActive ? "◐ Contrast (On)" : "◐ Contrast");
+    }
     if (readStartBtn) readStartBtn.textContent = isFr ? "▶ Lire les résultats" : "▶ Read Results";
     if (tapReadBtn) {
       tapReadBtn.classList.toggle("active-audio", tapToReadActive);
@@ -287,6 +365,13 @@
       window.dispatchEvent(new CustomEvent("navigator:zoomchange", { detail: { zoom: zoomPercent } }));
     } catch (e) {}
     return zoomPercent;
+  }
+
+  function toggleHighContrast() {
+    highContrastActive = !highContrastActive;
+    document.body.classList.toggle("high-contrast-mode", highContrastActive);
+    updateToolbarLabels();
+    return highContrastActive;
   }
 
   function toggleTapToRead() {
@@ -328,6 +413,38 @@
     }
   }
 
+  function bindAutoStopSafeguards() {
+    // 1. Stop speech when changing province/territory
+    var provinceSelect = document.getElementById("province-select");
+    if (provinceSelect && provinceSelect.getAttribute("data-a11y-stop-bound") !== "true") {
+      provinceSelect.setAttribute("data-a11y-stop-bound", "true");
+      provinceSelect.addEventListener("change", function () {
+        stopAllNavigatorSpeech(true);
+      });
+    }
+
+    // 2. Stop stale speech when running a new check, clearing, or tapping sample chips
+    var resetTriggers = document.querySelectorAll("#btn-analyze, #btn-clear, [data-sample]");
+    for (var i = 0; i < resetTriggers.length; i++) {
+      if (resetTriggers[i].getAttribute("data-a11y-stop-bound") !== "true") {
+        resetTriggers[i].setAttribute("data-a11y-stop-bound", "true");
+        resetTriggers[i].addEventListener("click", function () {
+          stopAllNavigatorSpeech(true);
+        });
+      }
+    }
+
+    // 3. Stop speech if user hides or leaves the browser tab
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        stopAllNavigatorSpeech(true);
+      }
+    });
+    window.addEventListener("pagehide", function () {
+      stopAllNavigatorSpeech(true);
+    });
+  }
+
   function mountAccessibilityBar() {
     if (document.getElementById("a11y-toolbar")) return;
     injectAccessibilityStyles();
@@ -344,6 +461,7 @@
       '<button type="button" id="a11y-zoom-down" class="a11y-btn" aria-label="Decrease text size">🔍 −</button>',
       '<button type="button" id="a11y-zoom-up" class="a11y-btn" aria-label="Increase text size">🔍 +25%</button>',
       '<button type="button" id="a11y-zoom-reset" class="a11y-btn">Reset 100%</button>',
+      '<button type="button" id="a11y-contrast-toggle" class="a11y-btn" aria-pressed="false">◐ Contrast</button>',
       '<button type="button" id="a11y-read-start" class="a11y-btn">▶ Read Results</button>',
       '<button type="button" id="a11y-tap-read" class="a11y-btn">👆 Tap Section to Read</button>',
       '<button type="button" id="a11y-read-stop" class="a11y-btn stop-audio">⏹ Stop Audio</button>',
@@ -363,6 +481,8 @@
     document.getElementById("a11y-zoom-reset").addEventListener("click", function () {
       setZoomPercent(100);
     });
+
+    document.getElementById("a11y-contrast-toggle").addEventListener("click", toggleHighContrast);
 
     document.getElementById("a11y-read-start").addEventListener("click", function () {
       var target =
@@ -409,10 +529,11 @@
     });
 
     bindMainReadAloudButton();
+    bindAutoStopSafeguards();
     updateToolbarLabels();
   }
 
-  // Expose unified Speech & Zoom API for tutorial.js and welcome disclaimer
+  // Expose unified Speech, Zoom & Contrast API for tutorial.js and welcome disclaimer
   window.NAVIGATOR_SPEECH = {
     speakText: speakText,
     speakElement: speakElement,
@@ -425,7 +546,9 @@
     setZoom: setZoomPercent,
     stepUp: function () { return setZoomPercent(zoomPercent + 25); },
     stepDown: function () { return setZoomPercent(zoomPercent - 25); },
-    reset: function () { return setZoomPercent(100); }
+    reset: function () { return setZoomPercent(100); },
+    toggleContrast: toggleHighContrast,
+    isHighContrast: function () { return highContrastActive; }
   };
 
   if (document.readyState === "loading") {
