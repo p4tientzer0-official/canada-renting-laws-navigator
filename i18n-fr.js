@@ -344,6 +344,7 @@
   var currentLang = "en";
   var isTranslatingDom = false;
   var domObserver = null;
+  var observerDebounceTimer = null;
 
   var CHIP_TO_QUERY_MAP = {
     sampleChip1: "sampleQuery1",
@@ -370,9 +371,16 @@
   function translateRuleCardToFr(card) {
     if (!card || card.getAttribute("data-fr-translated") === "true") return;
 
+    if (!card.hasAttribute("data-en-html")) {
+      card.setAttribute("data-en-html", card.innerHTML);
+    }
+
     var h3 = card.querySelector("h3");
     var paragraphs = card.querySelectorAll("p");
-    if (!h3) return;
+    if (!h3) {
+      card.setAttribute("data-fr-translated", "true");
+      return;
+    }
 
     var span = h3.querySelector("span");
     var citationText = span ? span.textContent : "";
@@ -423,13 +431,32 @@
     card.setAttribute("data-fr-translated", "true");
   }
 
+  function observeTargetContainers() {
+    if (!domObserver) return;
+    var targets = ["results-list", "encyclopedia-list", "province-board-banner"];
+    for (var i = 0; i < targets.length; i++) {
+      var el = document.getElementById(targets[i]);
+      if (el) {
+        domObserver.observe(el, { childList: true, subtree: true });
+      }
+    }
+  }
+
   function translateDynamicPanelsToFr() {
     if (currentLang !== "fr" || isTranslatingDom) return;
     isTranslatingDom = true;
+
+    // Disconnect observer while mutating DOM so innerHTML/textContent changes NEVER trigger an infinite loop
+    if (domObserver) {
+      domObserver.disconnect();
+    }
+
     try {
       var banner = document.getElementById("province-board-banner");
-      if (banner && banner.innerHTML) {
+      if (banner && banner.innerHTML && banner.getAttribute("data-fr-rendered") !== "true") {
+        banner.setAttribute("data-en-html", banner.innerHTML);
         banner.innerHTML = applyPhraseMapFr(banner.innerHTML);
+        banner.setAttribute("data-fr-rendered", "true");
       }
 
       var cards = document.querySelectorAll("#results-list .result-card, #encyclopedia-list .result-card");
@@ -437,24 +464,61 @@
         translateRuleCardToFr(cards[i]);
       }
     } finally {
+      if (domObserver && typeof domObserver.takeRecords === "function") {
+        domObserver.takeRecords();
+      }
+      isTranslatingDom = false;
+      if (currentLang === "fr") {
+        observeTargetContainers();
+      }
+    }
+  }
+
+  function restoreDynamicPanelsToEn() {
+    if (isTranslatingDom) return;
+    isTranslatingDom = true;
+
+    if (domObserver) {
+      domObserver.disconnect();
+    }
+
+    try {
+      var banner = document.getElementById("province-board-banner");
+      if (banner && banner.hasAttribute("data-en-html")) {
+        banner.innerHTML = banner.getAttribute("data-en-html");
+        banner.removeAttribute("data-en-html");
+        banner.removeAttribute("data-fr-rendered");
+      }
+
+      var cards = document.querySelectorAll("#results-list .result-card, #encyclopedia-list .result-card");
+      for (var i = 0; i < cards.length; i++) {
+        if (cards[i].hasAttribute("data-en-html")) {
+          cards[i].innerHTML = cards[i].getAttribute("data-en-html");
+          cards[i].removeAttribute("data-en-html");
+          cards[i].removeAttribute("data-fr-translated");
+        }
+      }
+    } finally {
+      if (domObserver && typeof domObserver.takeRecords === "function") {
+        domObserver.takeRecords();
+      }
       isTranslatingDom = false;
     }
   }
 
   function startDomTranslationObserver() {
-    if (domObserver || typeof MutationObserver === "undefined") return;
-    domObserver = new MutationObserver(function () {
-      if (currentLang === "fr" && !isTranslatingDom) {
-        translateDynamicPanelsToFr();
-      }
-    });
-
-    var targets = ["results-list", "encyclopedia-list", "province-board-banner"];
-    for (var i = 0; i < targets.length; i++) {
-      var el = document.getElementById(targets[i]);
-      if (el) {
-        domObserver.observe(el, { childList: true, subtree: true });
-      }
+    if (typeof MutationObserver === "undefined") return;
+    if (!domObserver) {
+      domObserver = new MutationObserver(function () {
+        if (currentLang !== "fr" || isTranslatingDom) return;
+        clearTimeout(observerDebounceTimer);
+        observerDebounceTimer = setTimeout(function () {
+          translateDynamicPanelsToFr();
+        }, 30);
+      });
+    }
+    if (currentLang === "fr") {
+      observeTargetContainers();
     }
   }
 
@@ -533,6 +597,8 @@
 
     if (currentLang === "fr") {
       translateDynamicPanelsToFr();
+    } else {
+      restoreDynamicPanelsToEn();
     }
   }
 
