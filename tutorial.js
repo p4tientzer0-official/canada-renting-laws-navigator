@@ -1,6 +1,6 @@
 /* ==========================================================================
-   CANADA RENTING LAWS NAVIGATOR — OPTIONAL TUTORIAL MODULE (tutorial.js)
-   Features: Disclaimer-Integrated Prompt + 4-Step Bilingual Walkthrough
+   CANADA RENTING LAWS NAVIGATOR — OPTIONAL TUTORIAL & BILINGUAL GATE (tutorial.js)
+   Features: Instant EN/FR Switch on Welcome Disclaimer + 4-Step Walkthrough
    Zero-Data Client-Side Only (No Cookies, No LocalStorage)
    ========================================================================== */
 (function () {
@@ -13,6 +13,17 @@
       return window.getNavigatorLanguage() === "fr" ? "fr" : "en";
     }
     return document.documentElement.lang === "fr" ? "fr" : "en";
+  }
+
+  function switchLanguageAnywhere(targetLang) {
+    if (typeof window.setNavigatorLanguage === "function") {
+      window.setNavigatorLanguage(targetLang);
+    } else {
+      var mainToggle = document.getElementById("lang-toggle");
+      if (mainToggle) mainToggle.click();
+    }
+    updateWelcomeDisclaimerLanguage();
+    updateTutorialLinksLanguage();
   }
 
   var TUTORIAL_STEPS = {
@@ -83,9 +94,16 @@
     stepIdx = Math.max(0, Math.min(steps.length - 1, index));
     var current = steps[stepIdx];
     var isLast = stepIdx === steps.length - 1;
+    var switchTarget = lang === "fr" ? "en" : "fr";
+    var switchLabel = lang === "fr" ? "English (EN)" : "Français (FR)";
 
     renderModal([
-      '<h3 style="margin-top:0;color:#0f4c81;font-size:1.15rem;">' + current.title + "</h3>",
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">',
+      '<h3 style="margin:0;color:#0f4c81;font-size:1.12rem;">' + current.title + "</h3>",
+      '<button type="button" id="tut-lang-switch" style="padding:4px 10px;border-radius:6px;border:1px solid #0f4c81;background:#eff6ff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.85rem;">' +
+        switchLabel +
+        "</button>",
+      "</div>",
       '<p style="line-height:1.55;margin-bottom:18px;">' + current.body + "</p>",
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
       '<button type="button" id="tut-close" class="a11y-btn" style="padding:8px 12px;border-radius:8px;cursor:pointer;">' +
@@ -104,6 +122,10 @@
       "</div>"
     ].join(""));
 
+    document.getElementById("tut-lang-switch").onclick = function () {
+      switchLanguageAnywhere(switchTarget);
+      showTutorialStep(stepIdx);
+    };
     document.getElementById("tut-close").onclick = closeModal;
     var prevBtn = document.getElementById("tut-prev");
     if (prevBtn) {
@@ -119,10 +141,18 @@
 
   function askOptionalTutorialAfterDisclaimer() {
     var lang = getLang();
+    var switchTarget = lang === "fr" ? "en" : "fr";
+    var switchLabel = lang === "fr" ? "English (EN)" : "Français (FR)";
+
     renderModal([
-      '<h3 style="margin-top:0;color:#0f4c81;font-size:1.15rem;">',
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">',
+      '<h3 style="margin:0;color:#0f4c81;font-size:1.12rem;">',
       lang === "fr" ? "Voulez-vous voir le tutoriel rapide ?" : "Would you like a quick tutorial?",
       "</h3>",
+      '<button type="button" id="tut-ask-lang-switch" style="padding:4px 10px;border-radius:6px;border:1px solid #0f4c81;background:#eff6ff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.85rem;">' +
+        switchLabel +
+        "</button>",
+      "</div>",
       '<p style="line-height:1.55;margin-bottom:18px;">',
       lang === "fr"
         ? "Découvrez en 30 secondes comment rechercher vos droits, agrandir le texte jusqu'à 200 % et écouter les règles à voix haute."
@@ -138,6 +168,10 @@
       "</div>"
     ].join(""));
 
+    document.getElementById("tut-ask-lang-switch").onclick = function () {
+      switchLanguageAnywhere(switchTarget);
+      askOptionalTutorialAfterDisclaimer();
+    };
     document.getElementById("tut-skip-btn").onclick = closeModal;
     document.getElementById("tut-start-btn").onclick = function () {
       showTutorialStep(0);
@@ -148,6 +182,26 @@
     showTutorialStep(0);
   };
   window.askNavigatorTutorial = askOptionalTutorialAfterDisclaimer;
+
+  function updateWelcomeDisclaimerLanguage() {
+    var isFr = getLang() === "fr";
+    var switchBtn = document.getElementById("modal-disclaimer-lang-switch");
+    if (switchBtn) {
+      switchBtn.textContent = isFr ? "Switch to English (EN)" : "Passer en français (FR)";
+    }
+    var modalTitle = document.querySelector('[data-i18n="modalTitle"]');
+    var modalBody = document.querySelector('[data-i18n="modalBody"]');
+    var modalNoBtn = document.querySelector('[data-i18n="modalNoBtn"]');
+    var modalYesBtn = document.querySelector('[data-i18n="modalYesBtn"]');
+
+    if (window.NAVIGATOR_I18N) {
+      var dict = isFr ? window.NAVIGATOR_I18N.fr : window.NAVIGATOR_I18N.en;
+      if (modalTitle && dict.modalTitle) modalTitle.textContent = dict.modalTitle;
+      if (modalBody && dict.modalBody) modalBody.textContent = dict.modalBody;
+      if (modalNoBtn && dict.modalNoBtn) modalNoBtn.textContent = dict.modalNoBtn;
+      if (modalYesBtn && dict.modalYesBtn) modalYesBtn.textContent = dict.modalYesBtn;
+    }
+  }
 
   function updateTutorialLinksLanguage() {
     var isFr = getLang() === "fr";
@@ -177,23 +231,41 @@
       topNotice.appendChild(topBtn);
     }
 
-    // 2. Add '? Tutorial' button inside the welcome disclaimer popup body too
+    // 2. Add BOTH a 'Passer en français (FR) / Switch to English (EN)' button AND '? Tutorial' button right inside the welcome disclaimer popup
     var modalBody = document.querySelector('[data-i18n="modalBody"]');
-    if (modalBody && modalBody.parentElement && !document.getElementById("modal-disclaimer-tutorial-link")) {
-      var modalBtn = document.createElement("button");
-      modalBtn.id = "modal-disclaimer-tutorial-link";
-      modalBtn.type = "button";
-      modalBtn.style.cssText =
-        "display:inline-block;margin-top:8px;padding:6px 12px;border-radius:6px;border:1px solid #0f4c81;background:#f8fafc;color:#0f4c81;font-weight:600;cursor:pointer;font-size:0.9rem;";
-      modalBtn.textContent = getLang() === "fr" ? "? Tutoriel" : "? Tutorial";
-      modalBtn.onclick = function (e) {
-        e.preventDefault();
-        showTutorialStep(0);
-      };
-      modalBody.parentElement.insertBefore(modalBtn, modalBody.nextSibling);
+    if (modalBody && modalBody.parentElement) {
+      if (!document.getElementById("modal-disclaimer-lang-switch")) {
+        var langBtn = document.createElement("button");
+        langBtn.id = "modal-disclaimer-lang-switch";
+        langBtn.type = "button";
+        langBtn.style.cssText =
+          "display:inline-block;margin-top:8px;margin-right:8px;padding:6px 12px;border-radius:6px;border:1px solid #0f4c81;background:#eff6ff;color:#0f4c81;font-weight:700;cursor:pointer;font-size:0.9rem;";
+        langBtn.textContent = getLang() === "fr" ? "Switch to English (EN)" : "Passer en français (FR)";
+        langBtn.onclick = function (e) {
+          e.preventDefault();
+          var nextLang = getLang() === "fr" ? "en" : "fr";
+          switchLanguageAnywhere(nextLang);
+        };
+        modalBody.parentElement.insertBefore(langBtn, modalBody.nextSibling);
+      }
+
+      if (!document.getElementById("modal-disclaimer-tutorial-link")) {
+        var modalBtn = document.createElement("button");
+        modalBtn.id = "modal-disclaimer-tutorial-link";
+        modalBtn.type = "button";
+        modalBtn.style.cssText =
+          "display:inline-block;margin-top:8px;padding:6px 12px;border-radius:6px;border:1px solid #0f4c81;background:#f8fafc;color:#0f4c81;font-weight:600;cursor:pointer;font-size:0.9rem;";
+        modalBtn.textContent = getLang() === "fr" ? "? Tutoriel" : "? Tutorial";
+        modalBtn.onclick = function (e) {
+          e.preventDefault();
+          showTutorialStep(0);
+        };
+        var anchorEl = document.getElementById("modal-disclaimer-lang-switch") || modalBody;
+        anchorEl.parentElement.insertBefore(modalBtn, anchorEl.nextSibling);
+      }
     }
 
-    // 3. When the user clicks 'Yes, I Understand' on the welcome disclaimer, ask if they want the tutorial
+    // 3. When the user clicks 'Yes, I Understand' / 'Oui, je comprends' on the welcome disclaimer, ask if they want the tutorial
     var yesBtn =
       document.querySelector('[data-i18n="modalYesBtn"]') ||
       document.getElementById("disclaimer-yes") ||
@@ -205,7 +277,10 @@
       });
     }
 
-    window.addEventListener("navigator:languagechange", updateTutorialLinksLanguage);
+    window.addEventListener("navigator:languagechange", function () {
+      updateWelcomeDisclaimerLanguage();
+      updateTutorialLinksLanguage();
+    });
   }
 
   if (document.readyState === "loading") {
