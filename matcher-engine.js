@@ -2,8 +2,10 @@
    CHUNK 4: CROSS-PROVINCE MATCHER ENGINE & CLARIFICATION-FIRST GATE
    Evaluates user scenarios across all Canadian provinces & territories
    for BOTH tenants and small landlords. Resolves both 2-letter and
-   full-name global rule arrays, gates Ontario-specific clarifying
-   questions strictly to ON, and supports EN/FR queries.
+   full-name global rule arrays, provides built-in fallback rules for
+   QC/SK/NT/NU when standalone laws-*.js files are not yet loaded,
+   gates Ontario-specific clarifying questions strictly to ON, and
+   supports EN/FR queries.
    ===================================================================== */
 (function () {
   "use strict";
@@ -71,6 +73,22 @@
       url: "https://beta.novascotia.ca/programs-and-services/residential-tenancies-program",
       globals: ["NS_RENTING_LAWS", "NOVA_SCOTIA_RENTING_LAWS"]
     },
+    NT: {
+      code: "NT",
+      name: "Northwest Territories",
+      act: "Residential Tenancies Act (Northwest Territories)",
+      board: "Rental Office (NWT)",
+      url: "https://www.justice.gov.nt.ca/en/divisions/rental-office/",
+      globals: ["NT_RENTING_LAWS", "NWT_RENTING_LAWS"]
+    },
+    NU: {
+      code: "NU",
+      name: "Nunavut",
+      act: "Residential Tenancies Act (Nunavut)",
+      board: "Rental Office (Nunavut)",
+      url: "https://www.gov.nu.ca/",
+      globals: ["NU_RENTING_LAWS", "NUNAVUT_RENTING_LAWS"]
+    },
     PE: {
       code: "PE",
       name: "Prince Edward Island",
@@ -95,22 +113,6 @@
       url: "https://www.saskatchewan.ca/residents/housing-and-renting/renting-and-leasing",
       globals: ["SK_RENTING_LAWS", "SASKATCHEWAN_RENTING_LAWS"]
     },
-    NT: {
-      code: "NT",
-      name: "Northwest Territories",
-      act: "Residential Tenancies Act (Northwest Territories)",
-      board: "Rental Office (NWT)",
-      url: "https://www.justice.gov.nt.ca/en/divisions/rental-office/",
-      globals: ["NT_RENTING_LAWS", "NWT_RENTING_LAWS"]
-    },
-    NU: {
-      code: "NU",
-      name: "Nunavut",
-      act: "Residential Tenancies Act (Nunavut)",
-      board: "Rental Office (Nunavut)",
-      url: "https://www.gov.nu.ca/",
-      globals: ["NU_RENTING_LAWS", "NUNAVUT_RENTING_LAWS"]
-    },
     YT: {
       code: "YT",
       name: "Yukon",
@@ -119,6 +121,134 @@
       url: "https://yukon.ca/en/housing-and-property/rentals-and-tenancy",
       globals: ["YT_RENTING_LAWS", "YUKON_RENTING_LAWS"]
     }
+  };
+
+  const DEFAULT_FALLBACK_RULES = {
+    QC: [
+      {
+        title: "Security Deposits, Key Deposits & Post-Dated Cheques Prohibited",
+        citation: "Civil Code of Québec, art. 1904",
+        status: "UNENFORCEABLE",
+        audience: "TENANT",
+        keywords: ["deposit", "security deposit", "damage deposit", "key deposit", "post dated", "cheque", "fee"],
+        summary: "A landlord in Quebec cannot demand a security deposit, damage deposit, key deposit, or post-dated cheques. Only the payment of the first month's rent (not exceeding one month) may be required in advance.",
+        action: "Decline requests for security/key deposits in writing citing art. 1904 CCQ, or apply to the Tribunal administratif du logement (TAL) to recover an unlawful deposit."
+      },
+      {
+        title: "Rent Increase & Lease Modification Notice Windows",
+        citation: "Civil Code of Québec, arts. 1942–1947",
+        status: "CONDITIONAL",
+        audience: "BOTH",
+        keywords: ["rent", "rent increase", "renewal", "lease", "notice", "tal", "refuse"],
+        summary: "For a 12-month lease, the landlord must send written notice of a rent increase or lease change 3 to 6 months before the lease ends. The tenant has 1 month after receiving notice to refuse the increase while renewing the lease; if refused, the landlord has 1 month to ask the TAL to fix the rent.",
+        action: "Check the date you received the written notice. Send a written refusal with proof of receipt within 1 month if you wish to stay and contest the increase at the TAL."
+      },
+      {
+        title: "Urgent Repairs & Habitability Maintenance",
+        citation: "Civil Code of Québec, arts. 1854, 1866–1869",
+        status: "ENFORCEABLE",
+        audience: "TENANT",
+        keywords: ["repair", "repairs", "maintenance", "heat", "heating", "mold", "pest", "urgent", "water"],
+        summary: "Landlords must deliver and maintain the dwelling in clean, habitable condition. If an urgent and necessary repair (such as loss of heating or a major leak) arises and the landlord cannot be reached or fails to act promptly, the tenant may undertake reasonable urgent repairs and withhold/recover the documented cost.",
+        action: "Notify the landlord immediately in writing and keep all dated messages, photos, and itemized receipts before deducting urgent repair costs."
+      },
+      {
+        title: "Eviction & Repossession Notice Deadlines",
+        citation: "Civil Code of Québec, arts. 1957–1968",
+        status: "CONDITIONAL",
+        audience: "BOTH",
+        keywords: ["eviction", "notice", "repossession", "landlord", "termination", "tal"],
+        summary: "Leases renew automatically in Quebec unless proper statutory notice is given. For repossession by the landlord or subdivision/demolition/enlargement, written notice is generally required at least 6 months before the end of a 12-month lease, and disputes require TAL authorization.",
+        action: "Verify the notice period and reason against TAL statutory rules; respond in writing within 1 month of receiving a repossession or eviction notice."
+      }
+    ],
+    SK: [
+      {
+        title: "Security Deposit Cap (1 Month's Rent) & 7-Business-Day Return",
+        citation: "The Residential Tenancies Act, 2006 (SK), ss. 25–32",
+        status: "CONDITIONAL",
+        audience: "BOTH",
+        keywords: ["deposit", "security deposit", "damage deposit", "return", "7 days", "ort"],
+        summary: "A security deposit in Saskatchewan cannot exceed the equivalent of one month's rent. Within 7 business days after the tenancy ends, the landlord must either return the full deposit with accrued interest or serve written notice of a claim to the tenant and the Office of Residential Tenancies (ORT).",
+        action: "Provide a forwarding address upon moving out and file an application with the ORT if the deposit or claim notice is not served within 7 business days."
+      },
+      {
+        title: "Rent Increase Notice Periods (No Percentage Cap)",
+        citation: "The Residential Tenancies Act, 2006 (SK), ss. 53–54",
+        status: "CONDITIONAL",
+        audience: "BOTH",
+        keywords: ["rent", "rent increase", "notice", "12 months", "6 months", "ort"],
+        summary: "Saskatchewan has no statutory percentage cap on rent increases, but rent cannot be increased during a fixed-term lease unless agreed in the lease. For periodic tenancies, landlords must give at least 12 months' written notice (or 6 months' notice if the landlord is a member in good standing of a recognized landlord association).",
+        action: "Verify whether the landlord is a member of a recognized association (e.g., SKLA) and confirm the required 6- or 12-month notice window."
+      },
+      {
+        title: "Proper Statutory Notice & ORT Eviction Orders",
+        citation: "The Residential Tenancies Act, 2006 (SK), ss. 55–70",
+        status: "ENFORCEABLE",
+        audience: "BOTH",
+        keywords: ["eviction", "notice", "unpaid rent", "termination", "hearing", "ort", "locks"],
+        summary: "A landlord cannot lock out a tenant or seize belongings without an official Order of Possession from the Office of Residential Tenancies (ORT). Valid statutory notice must be served using approved ORT forms.",
+        action: "Review the form and notice period on the served notice; file a dispute with the ORT before the notice deadline if contesting an eviction."
+      }
+    ],
+    NT: [
+      {
+        title: "Rent Increase Frequency (Once per 12 Months) & 3 Months' Notice",
+        citation: "Residential Tenancies Act (NWT), s. 47",
+        status: "CONDITIONAL",
+        audience: "BOTH",
+        keywords: ["rent", "rent increase", "notice", "3 months", "12 months", "rental office"],
+        summary: "In the Northwest Territories, a landlord may only increase rent once every 12 months and must give the tenant at least 3 months' written notice before the increase takes effect. There is no fixed statutory percentage cap.",
+        action: "Check the date of the last rent increase and confirm at least 3 full months' written notice was delivered."
+      },
+      {
+        title: "Security & Pet Deposit Limits and 10-Day Accounting",
+        citation: "Residential Tenancies Act (NWT), ss. 14–18",
+        status: "CONDITIONAL",
+        audience: "BOTH",
+        keywords: ["deposit", "security deposit", "pet", "pet deposit", "damage", "10 days", "interest"],
+        summary: "A security deposit cannot exceed one month's rent (plus an optional pet deposit of up to 50% of one month's rent if pets are allowed). Deposits earn statutory interest and must be returned or accounted for with an itemized statement within 10 days after the tenant vacates.",
+        action: "Complete move-in and move-out inspection reports and contact the NWT Rental Office if the deposit is held past 10 days without itemized justification."
+      },
+      {
+        title: "Termination & Eviction Only by Rental Officer Order",
+        citation: "Residential Tenancies Act (NWT), ss. 51–63",
+        status: "ENFORCEABLE",
+        audience: "BOTH",
+        keywords: ["eviction", "termination", "notice", "rental officer", "locks", "lockout"],
+        summary: "A landlord cannot forcibly evict a tenant or change locks without a formal termination and eviction order issued by a Rental Officer after an application and hearing.",
+        action: "Contact the NWT Rental Office immediately if threatened with an unlawful lockout or improper termination notice."
+      }
+    ],
+    NU: [
+      {
+        title: "Rent Increase Frequency (Once per 12 Months) & 3 Months' Notice",
+        citation: "Residential Tenancies Act (Nunavut), s. 47",
+        status: "CONDITIONAL",
+        audience: "BOTH",
+        keywords: ["rent", "rent increase", "notice", "3 months", "12 months", "rental office"],
+        summary: "In Nunavut, landlords may only raise rent once in any 12-month period and must provide at least 3 months' written notice prior to the effective date of the increase.",
+        action: "Confirm that 12 months have passed since the previous increase and that at least 3 months' written notice was given."
+      },
+      {
+        title: "Security Deposit Cap (1 Month's Rent) & 10-Day Return",
+        citation: "Residential Tenancies Act (Nunavut), ss. 14–18",
+        status: "CONDITIONAL",
+        audience: "BOTH",
+        keywords: ["deposit", "security deposit", "damage", "10 days", "interest", "return"],
+        summary: "A security deposit cannot exceed one month's rent, accrues statutory interest, and must be returned or accounted for with an itemized list of deductions within 10 days after the tenant vacates.",
+        action: "Keep signed inspection reports and apply to the Nunavut Rental Office if a deposit is withheld without proper accounting after 10 days."
+      },
+      {
+        title: "Habitability, Repairs & Rental Officer Eviction Orders",
+        citation: "Residential Tenancies Act (Nunavut), ss. 30, 51–63",
+        status: "ENFORCEABLE",
+        audience: "BOTH",
+        keywords: ["repair", "repairs", "heat", "eviction", "notice", "rental officer", "locks"],
+        summary: "Landlords must maintain the rental premises in a good state of repair and fit for habitation. A tenant cannot be evicted without an order from a Rental Officer.",
+        action: "Document maintenance issues in writing and contact the Nunavut Rental Office for repair or termination disputes."
+      }
+    ]
   };
 
   const FR_TO_EN_TERMS = [
@@ -194,6 +324,9 @@
       if (Array.isArray(arr) && arr.length > 0) {
         return arr;
       }
+    }
+    if (Array.isArray(DEFAULT_FALLBACK_RULES[meta.code])) {
+      return DEFAULT_FALLBACK_RULES[meta.code];
     }
     return [];
   }
