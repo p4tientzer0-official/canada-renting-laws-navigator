@@ -58,6 +58,7 @@
     .btn-mic.listening { background: var(--accent-voice); animation: pulse 1.3s infinite; }
     .btn-secondary { background: #e2e8f0; color: #1e293b; }
     .btn-secondary:hover { background: #cbd5e1; }
+    .copy-search-status { font-size: 0.92rem; font-weight: 600; color: #0f4c81; }
     @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.5); } 70% { box-shadow: 0 0 0 10px rgba(185, 28, 28, 0); } 100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0); } }
     .voice-status { font-size: 0.92rem; color: var(--text-muted); }
     textarea.scenario-box { width: 100%; min-height: 115px; padding: 14px; font-size: 1.05rem; font-family: inherit; border: 2px solid var(--border); border-radius: 8px; resize: vertical; margin-bottom: 12px; }
@@ -161,7 +162,9 @@
       <textarea id="scenario-input" class="scenario-box" data-i18n-placeholder="scenarioPlaceholder" placeholder="Example: How much security deposit can my landlord ask for, or what rules apply to a rent increase..."></textarea>
       <div class="voice-bar">
         <button type="button" id="btn-analyze" class="btn-primary" data-i18n="checkBtn">Check My Rights</button>
+        <button type="button" id="btn-copy-search" class="btn-secondary" data-copy-search aria-label="Copy search text to clipboard only"><span data-i18n="copySearchBtn">Copy Search</span></button>
         <button type="button" id="btn-clear" class="btn-secondary" data-i18n="clearBtn">Clear</button>
+        <span id="copy-search-status" class="copy-search-status" role="status" aria-live="polite"></span>
       </div>
       <div class="sample-chips" aria-label="Example scenarios">
         <button type="button" class="chip" data-i18n="sampleChip1" data-sample-key="sampleQuery1" data-sample="How much security deposit or damage deposit can a landlord legally require?">Sample: Security Deposit Cap</button>
@@ -282,6 +285,96 @@
           if (meta && meta.url) targetUrl = meta.url;
         }
         window.location.href = targetUrl;
+      });
+    }
+  })();
+  </script>
+
+  <!-- Clipboard-Only Copy Search Handler (Zero Storage / Zero Tracking) -->
+  <script>
+  (function () {
+    "use strict";
+
+    var copyBtn = document.getElementById("btn-copy-search");
+    var statusEl = document.getElementById("copy-search-status");
+    var inputEl = document.getElementById("scenario-input");
+    var statusTimer = null;
+
+    function isFrenchMode() {
+      var langAttr = (document.documentElement.getAttribute("lang") || "").toLowerCase();
+      var langBtn = document.getElementById("lang-toggle");
+      return langAttr.indexOf("fr") === 0 || (langBtn && langBtn.getAttribute("aria-pressed") === "true");
+    }
+
+    function showCopyStatus(msg) {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      if (statusTimer) {
+        window.clearTimeout(statusTimer);
+      }
+      if (msg) {
+        statusTimer = window.setTimeout(function () {
+          statusEl.textContent = "";
+        }, 2200);
+      }
+    }
+
+    function fallbackExecCopy(text) {
+      return new Promise(function (resolve, reject) {
+        var helper = document.createElement("textarea");
+        helper.value = text;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.top = "-9999px";
+        helper.style.left = "-9999px";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.focus();
+        helper.select();
+        helper.setSelectionRange(0, helper.value.length);
+
+        var copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (err) {
+          copied = false;
+        }
+
+        document.body.removeChild(helper);
+        if (copied) {
+          resolve();
+        } else {
+          reject(new Error("Clipboard write failed"));
+        }
+      });
+    }
+
+    function copyOnlyToClipboard(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        return navigator.clipboard.writeText(text).catch(function () {
+          return fallbackExecCopy(text);
+        });
+      }
+      return fallbackExecCopy(text);
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        var fr = isFrenchMode();
+        var currentText = inputEl && typeof inputEl.value === "string" ? inputEl.value.trim() : "";
+
+        if (!currentText) {
+          showCopyStatus(fr ? "Rien à copier." : "Nothing to copy.");
+          return;
+        }
+
+        copyOnlyToClipboard(currentText)
+          .then(function () {
+            showCopyStatus(fr ? "Copié dans le presse-papiers." : "Copied to clipboard.");
+          })
+          .catch(function () {
+            showCopyStatus(fr ? "Copie impossible." : "Could not copy.");
+          });
       });
     }
   })();
