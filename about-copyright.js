@@ -12,7 +12,7 @@
       badge: "100% Client-Side • Zero Data Collected • Bilingual EN / FR",
       title: "About Canada Renting Laws Navigator",
       mottoLabel: "Civic Motto",
-      motto: "Needs Before Greed. Middle-Class Floor. First-World Action.",
+      motto: "Needs Before Greed. Make Middle Class the New Lowest Floor. Make This a First-World Country in Action, Not Just Words.",
       verseTitle: "Community Anthem — “Keep a Roof, Keep a Plate”",
       playBtn: "▶ Play Jingle",
       pauseBtn: "⏸ Pause",
@@ -29,8 +29,8 @@
           text: "Built by a frontline Personal Support Worker and animal shelter attendant so families, seniors, students, and companion-pet owners are never misled by illegal rental myths or forced to choose between keeping their home and keeping the animals they love."
         },
         {
-          heading: "Raising the Baseline Floor",
-          text: "Safe housing and healthy food are basic human dignity. By putting plain-language provincial and territorial tenancy rules directly in renters' hands across all 13 Canadian jurisdictions, we help make everyday housing stability the baseline floor."
+          heading: "Make Middle Class the New Lowest Floor",
+          text: "Safe housing and healthy food are basic human dignity. By putting plain-language provincial and territorial tenancy rules directly in renters' hands across all 13 Canadian jurisdictions, we help make everyday middle-class stability the new lowest floor—in action, not just words."
         },
         {
           heading: "Zero-Data Privacy & Open “No Void” Feedback",
@@ -46,7 +46,7 @@
       badge: "100 % local • Aucune donnée collectée • Bilingue FR / EN",
       title: "À propos du Navigateur des lois sur la location au Canada",
       mottoLabel: "Devise civique",
-      motto: "Les besoins avant la cupidité. Un plancher de classe moyenne. Des actions dignes d'un pays développé.",
+      motto: "Les besoins avant la cupidité. Faire de la classe moyenne le nouveau plancher. Faire de ce pays un pays développé en actes, pas seulement en paroles.",
       verseTitle: "Refrain communautaire — « Garder un toit, garder une assiette »",
       playBtn: "▶ Écouter le refrain",
       pauseBtn: "⏸ Pause",
@@ -64,8 +64,8 @@
           text: "Conçu par un préposé aux services de soutien à la personne et intervenant en refuge animalier afin que les familles, les aînés, les étudiants et les propriétaires d'animaux de compagnie ne soient plus trompés par des mythes locatifs ni forcés d'abandonner leurs animaux pour garder un logement."
         },
         {
-          heading: "Relever le plancher de stabilité",
-          text: "Un logement sûr et une alimentation saine relèvent de la dignité humaine fondamentale. En rendant les lois locatives accessibles dans les 13 provinces et territoires du Canada, cet outil aide à faire de la stabilité résidentielle le nouveau plancher quotidien."
+          heading: "Faire de la classe moyenne le nouveau plancher",
+          text: "Un logement sûr et une alimentation saine relèvent de la dignité humaine fondamentale. En rendant les lois locatives accessibles dans les 13 provinces et territoires du Canada, cet outil aide à faire de la stabilité de la classe moyenne le nouveau plancher — en actes, pas seulement en paroles."
         },
         {
           heading: "Confidentialité zéro donnée et écoute ouverte (« Sans vide »)",
