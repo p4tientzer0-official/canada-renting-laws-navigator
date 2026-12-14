@@ -1,0 +1,411 @@
+/* about-copyright.js — Bilingual About, Civic Motto, Audio Jingle Player & P4tientZer0 Copyright Footer
+ * Zero-Data Privacy Compliant: 100% client-side, no cookies, no localStorage, no external analytics.
+ */
+(function () {
+  "use strict";
+
+  const AUDIO_SRC = "assets/audio/keep-a-roof-jingle.mp3";
+
+  const CONTENT = {
+    en: {
+      toggleBtn: "ℹ️ About & Mission",
+      badge: "100% Client-Side • Zero Data Collected • Bilingual EN / FR",
+      title: "About Canada Renting Laws Navigator",
+      mottoLabel: "Civic Motto",
+      motto: "Needs Before Greed. Middle-Class Floor. First-World Action.",
+      verseTitle: "Community Anthem — “Keep a Roof, Keep a Plate”",
+      playBtn: "▶ Play Jingle",
+      pauseBtn: "⏸ Pause",
+      stopBtn: "⏹ Stop",
+      audioMissing: "Audio file pending upload at assets/audio/keep-a-roof-jingle.mp3 — read or sing along with the verse below!",
+      lyrics: [
+        "Keep a roof, keep a plate, never turn a family late.",
+        "When the baseline rises high, every home and pet gets by.",
+        "Don't just talk the first-world name—make the action match the claim!"
+      ],
+      pillars: [
+        {
+          heading: "Frontline Origin & Human-Animal Stability",
+          text: "Built by a frontline Personal Support Worker and animal shelter attendant so families, seniors, students, and companion-pet owners are never misled by illegal rental myths or forced to choose between keeping their home and keeping the animals they love."
+        },
+        {
+          heading: "Raising the Baseline Floor",
+          text: "Safe housing and healthy food are basic human dignity. By putting plain-language provincial and territorial tenancy rules directly in renters' hands across all 13 Canadian jurisdictions, we help make everyday housing stability the baseline floor."
+        },
+        {
+          heading: "Zero-Data Privacy & Open “No Void” Feedback",
+          text: "This tool runs 100% locally in your browser using deterministic legal lookup rules—never AI guesswork, never accounts, and never tracking. Spot an outdated rule or want to suggest an improvement? Open a public issue on our GitHub repository so community input never disappears into a void."
+        }
+      ],
+      repoLinkText: "Submit Feedback / Suggest a Rule Update on GitHub",
+      disclaimerNote: "Educational reference only — not formal legal advice. Always verify notices and deadlines with your provincial tenancy board or free community legal clinic.",
+      copyright: "© 2026 P4tientZer0 — Canada Renting Laws Navigator. Open Civic Access."
+    },
+    fr: {
+      toggleBtn: "ℹ️ À propos et mission",
+      badge: "100 % local • Aucune donnée collectée • Bilingue FR / EN",
+      title: "À propos du Navigateur des lois sur la location au Canada",
+      mottoLabel: "Devise civique",
+      motto: "Les besoins avant la cupidité. Un plancher de classe moyenne. Des actions dignes d'un pays développé.",
+      verseTitle: "Refrain communautaire — « Garder un toit, garder une assiette »",
+      playBtn: "▶ Écouter le refrain",
+      pauseBtn: "⏸ Pause",
+      stopBtn: "⏹ Arrêter",
+      audioMissing: "Fichier audio en attente à assets/audio/keep-a-roof-jingle.mp3 — lisez ou chantez le couplet ci-dessous !",
+      lyrics: [
+        "Keep a roof, keep a plate, never turn a family late.",
+        "When the baseline rises high, every home and pet gets by.",
+        "Don't just talk the first-world name—make the action match the claim!",
+        "(Gardons un toit et une assiette, sans jamais laisser une famille derrière — quand le plancher s'élève, chaque foyer et chaque animal s'en sort.)"
+      ],
+      pillars: [
+        {
+          heading: "Origine de terrain et stabilité humains-animaux",
+          text: "Conçu par un préposé aux services de soutien à la personne et intervenant en refuge animalier afin que les familles, les aînés, les étudiants et les propriétaires d'animaux de compagnie ne soient plus trompés par des mythes locatifs ni forcés d'abandonner leurs animaux pour garder un logement."
+        },
+        {
+          heading: "Relever le plancher de stabilité",
+          text: "Un logement sûr et une alimentation saine relèvent de la dignité humaine fondamentale. En rendant les lois locatives accessibles dans les 13 provinces et territoires du Canada, cet outil aide à faire de la stabilité résidentielle le nouveau plancher quotidien."
+        },
+        {
+          heading: "Confidentialité zéro donnée et écoute ouverte (« Sans vide »)",
+          text: "Cet outil fonctionne à 100 % localement dans votre navigateur à l'aide de règles juridiques déterministes — sans collecte de données, sans compte et sans suivi. Vous avez repéré une règle à mettre à jour ? Proposez une amélioration sur notre dépôt GitHub afin qu'aucune contribution citoyenne ne tombe dans le vide."
+        }
+      ],
+      repoLinkText: "Proposer une amélioration ou signaler une règle sur GitHub",
+      disclaimerNote: "Référence éducative uniquement — ne constitue pas un avis juridique officiel. Vérifiez toujours vos délais auprès de votre tribunal du logement ou d'une clinique juridique communautaire gratuite.",
+      copyright: "© 2026 P4tientZer0 — Navigateur des lois sur la location au Canada. Accès civique libre."
+    }
+  };
+
+  let isOpen = false;
+  let audioEl = null;
+  let audioUnavailable = false;
+
+  function detectLang() {
+    const htmlLang = (document.documentElement.getAttribute("lang") || "").toLowerCase();
+    if (htmlLang.startsWith("fr")) return "fr";
+    const langBtn = document.getElementById("lang-toggle") || document.getElementById("btn-lang");
+    if (langBtn && /english|en\b/i.test(langBtn.textContent || "")) {
+      return "fr";
+    }
+    return "en";
+  }
+
+  function injectStyles() {
+    if (document.getElementById("p4z-about-styles")) return;
+    const style = document.createElement("style");
+    style.id = "p4z-about-styles";
+    style.textContent = `
+      #p4z-about-wrapper {
+        max-width: 960px;
+        margin: 24px auto 32px auto;
+        padding: 0 16px;
+        font-family: inherit;
+      }
+      #p4z-about-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        border-radius: 12px;
+        background: #f4f7fb;
+        border: 1px solid #d0d9e6;
+      }
+      #p4z-about-toggle {
+        background: #1b4965;
+        color: #ffffff;
+        border: none;
+        border-radius: 8px;
+        padding: 10px 16px;
+        font-size: 0.98rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #p4z-about-toggle:hover, #p4z-about-toggle:focus {
+        background: #13354a;
+        outline: 2px solid #0d2535;
+      }
+      #p4z-about-badge {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #1b4965;
+      }
+      #p4z-about-panel {
+        margin-top: 12px;
+        padding: 20px;
+        border-radius: 12px;
+        background: #ffffff;
+        border: 1px solid #d0d9e6;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+        line-height: 1.6;
+        color: #1a202c;
+      }
+      #p4z-about-panel[hidden] {
+        display: none;
+      }
+      .p4z-motto-box {
+        background: #eef6ff;
+        border-left: 4px solid #1b4965;
+        padding: 14px 16px;
+        border-radius: 8px;
+        margin: 14px 0;
+      }
+      .p4z-motto-label {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 700;
+        color: #1b4965;
+        display: block;
+        margin-bottom: 4px;
+      }
+      .p4z-motto-text {
+        font-size: 1.08rem;
+        font-weight: 700;
+        color: #0f293a;
+      }
+      .p4z-jingle-box {
+        background: #f9fafb;
+        border: 1px solid #dce3ec;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin: 16px 0;
+      }
+      .p4z-jingle-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 10px 0;
+      }
+      .p4z-audio-btn {
+        border: none;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 0.92rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .p4z-audio-play {
+        background: #1f7a4c;
+        color: #ffffff;
+      }
+      .p4z-audio-stop {
+        background: #b83227;
+        color: #ffffff;
+      }
+      .p4z-lyrics p {
+        margin: 4px 0;
+        font-style: italic;
+        color: #2d3748;
+      }
+      .p4z-audio-note {
+        font-size: 0.85rem;
+        color: #5a6778;
+        margin-top: 6px;
+      }
+      .p4z-pillar {
+        margin: 14px 0;
+      }
+      .p4z-pillar h4 {
+        margin: 0 0 4px 0;
+        font-size: 1.02rem;
+        color: #1b4965;
+      }
+      .p4z-pillar p {
+        margin: 0;
+      }
+      .p4z-feedback-link {
+        display: inline-block;
+        margin-top: 10px;
+        color: #1b4965;
+        font-weight: 600;
+        text-decoration: underline;
+      }
+      .p4z-legal-note {
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid #e2e8f0;
+        font-size: 0.85rem;
+        color: #4a5568;
+      }
+      #p4z-copyright-footer {
+        text-align: center;
+        margin-top: 14px;
+        font-size: 0.88rem;
+        color: #4a5568;
+      }
+      /* High-Contrast Mode Compatibility */
+      body.high-contrast #p4z-about-bar,
+      body.high-contrast #p4z-about-panel,
+      body.high-contrast .p4z-motto-box,
+      body.high-contrast .p4z-jingle-box {
+        background: #000000 !important;
+        color: #ffffff !important;
+        border: 2px solid #ffff00 !important;
+      }
+      body.high-contrast .p4z-motto-text,
+      body.high-contrast .p4z-motto-label,
+      body.high-contrast .p4z-pillar h4,
+      body.high-contrast .p4z-lyrics p,
+      body.high-contrast #p4z-about-badge,
+      body.high-contrast #p4z-copyright-footer,
+      body.high-contrast .p4z-feedback-link {
+        color: #ffff00 !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function stopJingle() {
+    if (audioEl) {
+      audioEl.pause();
+      audioEl.currentTime = 0;
+    }
+    updatePlayLabel();
+  }
+
+  function toggleJingle() {
+    if (!audioEl) {
+      audioEl = new Audio(AUDIO_SRC);
+      audioEl.preload = "none";
+      audioEl.addEventListener("ended", updatePlayLabel);
+      audioEl.addEventListener("error", function () {
+        audioUnavailable = true;
+        render();
+      });
+    }
+
+    if (audioEl.paused) {
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+      audioEl.play().then(updatePlayLabel).catch(function () {
+        audioUnavailable = true;
+        render();
+      });
+    } else {
+      audioEl.pause();
+      updatePlayLabel();
+    }
+  }
+
+  function updatePlayLabel() {
+    const playBtn = document.getElementById("p4z-jingle-play");
+    if (!playBtn) return;
+    const t = CONTENT[detectLang()];
+    playBtn.textContent = audioEl && !audioEl.paused ? t.pauseBtn : t.playBtn;
+  }
+
+  function render() {
+    injectStyles();
+    const lang = detectLang();
+    const t = CONTENT[lang];
+
+    let wrapper = document.getElementById("p4z-about-wrapper");
+    if (!wrapper) {
+      wrapper = document.createElement("section");
+      wrapper.id = "p4z-about-wrapper";
+      wrapper.setAttribute("aria-label", "About and Copyright");
+      const footerAnchor = document.querySelector("footer") || document.body;
+      if (footerAnchor === document.body) {
+        document.body.appendChild(wrapper);
+      } else {
+        footerAnchor.parentNode.insertBefore(wrapper, footerAnchor);
+      }
+    }
+
+    const lyricsHtml = t.lyrics.map(function (line) {
+      return "<p>" + line + "</p>";
+    }).join("");
+
+    const pillarsHtml = t.pillars.map(function (item) {
+      return (
+        '<div class="p4z-pillar">' +
+          "<h4>" + item.heading + "</h4>" +
+          "<p>" + item.text + "</p>" +
+        "</div>"
+      );
+    }).join("");
+
+    wrapper.innerHTML =
+      '<div id="p4z-about-bar">' +
+        '<button type="button" id="p4z-about-toggle" aria-expanded="' + String(isOpen) + '" aria-controls="p4z-about-panel">' +
+          t.toggleBtn +
+        "</button>" +
+        '<span id="p4z-about-badge">' + t.badge + "</span>" +
+      "</div>" +
+      '<div id="p4z-about-panel" data-readable="true" ' + (isOpen ? "" : "hidden") + ">" +
+        "<h3>" + t.title + "</h3>" +
+        '<div class="p4z-motto-box">' +
+          '<span class="p4z-motto-label">' + t.mottoLabel + "</span>" +
+          '<div class="p4z-motto-text">' + t.motto + "</div>" +
+        "</div>" +
+        '<div class="p4z-jingle-box">' +
+          "<strong>" + t.verseTitle + "</strong>" +
+          '<div class="p4z-jingle-controls">' +
+            '<button type="button" id="p4z-jingle-play" class="p4z-audio-btn p4z-audio-play">' +
+              (audioEl && !audioEl.paused ? t.pauseBtn : t.playBtn) +
+            "</button>" +
+            '<button type="button" id="p4z-jingle-stop" class="p4z-audio-btn p4z-audio-stop">' +
+              t.stopBtn +
+            "</button>" +
+          "</div>" +
+          '<div class="p4z-lyrics">' + lyricsHtml + "</div>" +
+          (audioUnavailable ? '<div class="p4z-audio-note">' + t.audioMissing + "</div>" : "") +
+        "</div>" +
+        pillarsHtml +
+        '<a class="p4z-feedback-link" href="https://github.com/P4tientZer0-official/canada-renting-laws-navigator/issues" target="_blank" rel="noopener noreferrer">' +
+          t.repoLinkText +
+        "</a>" +
+        '<div class="p4z-legal-note">' + t.disclaimerNote + "</div>" +
+      "</div>" +
+      '<div id="p4z-copyright-footer" data-readable="true">' + t.copyright + "</div>";
+
+    const toggleBtn = document.getElementById("p4z-about-toggle");
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", function () {
+        isOpen = !isOpen;
+        render();
+      });
+    }
+
+    const playBtn = document.getElementById("p4z-jingle-play");
+    if (playBtn) {
+      playBtn.addEventListener("click", toggleJingle);
+    }
+
+    const stopBtn = document.getElementById("p4z-jingle-stop");
+    if (stopBtn) {
+      stopBtn.addEventListener("click", stopJingle);
+    }
+  }
+
+  function init() {
+    render();
+    let lastLang = detectLang();
+    const observer = new MutationObserver(function () {
+      const currentLang = detectLang();
+      if (currentLang !== lastLang) {
+        lastLang = currentLang;
+        render();
+      }
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    document.addEventListener("click", function (e) {
+      if (e.target && (e.target.id === "lang-toggle" || e.target.id === "btn-lang")) {
+        setTimeout(render, 40);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+  window.P4ZAbout = { render: render, stopJingle: stopJingle };
+})();
