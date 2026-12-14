@@ -22,6 +22,7 @@
       scenarioLabel: "Describe what your lease says or what your landlord or tenant situation involves:",
       scenarioPlaceholder: "Example: How much security deposit can my landlord ask for, or what rules apply to a rent increase...",
       checkBtn: "Check My Rights",
+      copySearchBtn: "Copy Search",
       clearBtn: "Clear",
       sampleChip1: "Sample: Security Deposit Cap",
       sampleChip2: "Sample: No-Pets & Pet Deposit",
@@ -91,6 +92,7 @@
       scenarioLabel: "Décrivez ce que prévoit votre bail ou votre situation avec le propriétaire ou le locataire :",
       scenarioPlaceholder: "Exemple : Quel dépôt de garantie mon propriétaire peut-il exiger, ou quelles règles s’appliquent à une hausse de loyer...",
       checkBtn: "Vérifier vos droits",
+      copySearchBtn: "Copier la recherche",
       clearBtn: "Effacer",
       sampleChip1: "Exemple : Plafond du dépôt de garantie",
       sampleChip2: "Exemple : Interdiction d’animaux et dépôt",
@@ -140,8 +142,8 @@
         QC: "Québec (Code civil du Québec / TAL)",
         SK: "Saskatchewan (RTA, 2006 / ORT)",
         NT: "Territoires du Nord-Ouest (Loi sur la location / Bureau de location)",
-        NU: "Nunavut (Loi sur la location / Bureau des tenures résidentielles)",
-        YT: "Yukon (Loi sur la location résidentielle / Bureau des tenures)"
+        NU: "Nunavut (RTA / Bureau des tenures résidentielles)",
+        YT: "Yukon (RTA / Bureau des tenures résidentielles)"
       }
     }
   };
