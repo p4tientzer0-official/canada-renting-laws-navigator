@@ -17,9 +17,21 @@
   let cachedVoices = [];
   let speechRunId = 0;
   let resumeTimer = null;
+  let activeSectionId = null;
+  let activeSectionLabel = "";
 
-  function setStatus(message) {
-    const statusEl = document.getElementById("voice-status");
+  function detectLang() {
+    const htmlLang = (document.documentElement.getAttribute("lang") || "").toLowerCase();
+    if (htmlLang.startsWith("fr")) return "fr";
+    const langBtn = document.getElementById("lang-toggle") || document.getElementById("btn-lang");
+    if (langBtn && /english|en\b/i.test(langBtn.textContent || "")) {
+      return "fr";
+    }
+    return "en";
+  }
+
+  function setStatus(message, customStatusEl) {
+    const statusEl = customStatusEl || document.getElementById("voice-status");
     if (statusEl) {
       statusEl.textContent = message;
     }
@@ -61,9 +73,16 @@
     }
   }
 
-  function stopSpeaking() {
+  function isSpeaking() {
+    if (!synthesis) return false;
+    return Boolean(synthesis.speaking || synthesis.pending);
+  }
+
+  function stopSpeaking(customStatusEl) {
     speechRunId += 1;
     clearResumeTimer();
+    activeSectionId = null;
+    activeSectionLabel = "";
     if (synthesis) {
       try {
         synthesis.cancel();
@@ -71,10 +90,24 @@
         // Ignore browser cancel edge cases
       }
     }
+    if (customStatusEl) {
+      setStatus(detectLang() === "fr" ? "Lecture arrêtée." : "Audio stopped.", customStatusEl);
+    }
   }
 
-  function pickBestVoice(voices) {
+  function pickBestVoice(voices, lang) {
     if (!Array.isArray(voices) || voices.length === 0) return null;
+    if (lang === "fr") {
+      return (
+        voices.find((v) => v.lang === "fr-CA" && v.localService) ||
+        voices.find((v) => v.lang === "fr-FR" && v.localService) ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("fr") && v.localService) ||
+        voices.find((v) => v.lang === "fr-CA") ||
+        voices.find((v) => v.lang === "fr-FR") ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("fr")) ||
+        null
+      );
+    }
     return (
       voices.find((v) => v.lang === "en-CA" && v.localService) ||
       voices.find((v) => v.lang === "en-US" && v.localService) ||
@@ -119,31 +152,77 @@
     return chunks;
   }
 
-  function speakText(text) {
+  function buildInterruptPrompt(currentLabel, nextLabel, lang) {
+    if (lang === "fr") {
+      const fromText = currentLabel ? `« ${currentLabel} »` : "une autre section";
+      const toText = nextLabel ? `« ${nextLabel} »` : "cette section";
+      return `Lecture en cours (${fromText}). Voulez-vous arrêter ce que vous écoutiez et commencer la lecture de ${toText} ?`;
+    }
+    const fromText = currentLabel ? `"${currentLabel}"` : "another section";
+    const toText = nextLabel ? `"${nextLabel}"` : "this section";
+    return `Currently reading ${fromText} aloud. Do you want to stop what you were listening to and start listening to ${toText} instead?`;
+  }
+
+  function speakText(text, options) {
+    const opts = options && typeof options === "object" ? options : {};
+    const lang = opts.lang || detectLang();
+    const sectionId = opts.sectionId || "default-section";
+    const sectionLabel =
+      opts.sectionLabel ||
+      (lang === "fr" ? "Règles de location" : "Renting Rules & Results");
+    const statusEl = opts.statusEl || null;
+    const promptOnConflict = opts.promptOnConflict !== false;
+
     if (!text || !text.trim()) {
-      setStatus("Nothing to read aloud yet.");
-      return;
+      setStatus(
+        lang === "fr" ? "Rien à lire à voix haute pour le moment." : "Nothing to read aloud yet.",
+        statusEl
+      );
+      return false;
     }
     if (!synthesis || typeof window.SpeechSynthesisUtterance === "undefined") {
-      setStatus("Error code: unsupported-browser — Read-aloud is not supported in this browser.");
-      return;
+      setStatus(
+        "Error code: unsupported-browser — Read-aloud is not supported in this browser.",
+        statusEl
+      );
+      return false;
     }
 
-    const wasBusy = Boolean(synthesis.speaking || synthesis.pending);
+    const currentlyBusy = isSpeaking();
+    const isDifferentSection =
+      currentlyBusy && activeSectionId && activeSectionId !== sectionId;
+
+    if (isDifferentSection && promptOnConflict) {
+      const shouldSwitch = window.confirm(
+        buildInterruptPrompt(activeSectionLabel, sectionLabel, lang)
+      );
+      if (!shouldSwitch) {
+        return false;
+      }
+    }
+
     stopSpeaking();
     if (window.P4ZAbout && typeof window.P4ZAbout.stopJingle === "function") {
       window.P4ZAbout.stopJingle();
     }
 
+    activeSectionId = sectionId;
+    activeSectionLabel = sectionLabel;
+
     const currentRun = speechRunId;
     const chunks = splitIntoChunks(text, 180);
     if (chunks.length === 0) {
-      setStatus("Nothing to read aloud yet.");
-      return;
+      activeSectionId = null;
+      activeSectionLabel = "";
+      setStatus(
+        lang === "fr" ? "Rien à lire à voix haute pour le moment." : "Nothing to read aloud yet.",
+        statusEl
+      );
+      return false;
     }
 
     const voices = refreshVoices();
-    const preferredVoice = pickBestVoice(voices);
+    const preferredVoice = pickBestVoice(voices, lang);
     let useFallbackDefaultVoice = false;
     let index = 0;
 
@@ -152,7 +231,12 @@
 
       if (index >= chunks.length) {
         clearResumeTimer();
-        setStatus("Finished reading aloud.");
+        activeSectionId = null;
+        activeSectionLabel = "";
+        setStatus(
+          lang === "fr" ? "Lecture à voix haute terminée." : "Finished reading aloud.",
+          statusEl
+        );
         return;
       }
 
@@ -163,17 +247,20 @@
 
       if (!useFallbackDefaultVoice && preferredVoice) {
         utterance.voice = preferredVoice;
-        utterance.lang = preferredVoice.lang || "en-US";
+        utterance.lang = preferredVoice.lang || (lang === "fr" ? "fr-CA" : "en-US");
       } else {
-        utterance.lang = "en-US";
+        utterance.lang = lang === "fr" ? "fr-CA" : "en-US";
       }
 
       utterance.onstart = () => {
         if (currentRun !== speechRunId) return;
+        const prefix =
+          lang === "fr" ? `Lecture : ${sectionLabel}` : `Reading ${sectionLabel}`;
         setStatus(
           chunks.length > 1
-            ? `Reading answer aloud (${index + 1}/${chunks.length})...`
-            : "Reading answer aloud..."
+            ? `${prefix} (${index + 1}/${chunks.length})...`
+            : `${prefix}...`,
+          statusEl
         );
       };
 
@@ -192,7 +279,6 @@
           return;
         }
 
-        // Retry once using the device's default TTS voice if the specific voice/locale failed
         if (!useFallbackDefaultVoice && index === 0) {
           useFallbackDefaultVoice = true;
           try {
@@ -203,8 +289,11 @@
         }
 
         clearResumeTimer();
+        activeSectionId = null;
+        activeSectionLabel = "";
         setStatus(
-          `Could not play audio (Error code: ${errCode}); check media volume or phone Text-to-Speech settings.`
+          `Could not play audio (Error code: ${errCode}); check media volume or phone Text-to-Speech settings.`,
+          statusEl
         );
       };
 
@@ -212,13 +301,14 @@
         synthesis.speak(utterance);
       } catch (err) {
         clearResumeTimer();
+        activeSectionId = null;
+        activeSectionLabel = "";
         const msg = err && err.name ? err.name : "start-failed";
         window.__VOICE_LAST_ERROR__ = msg;
-        setStatus(`Could not start audio playback (Error code: ${msg}).`);
+        setStatus(`Could not start audio playback (Error code: ${msg}).`, statusEl);
       }
     }
 
-    // Keep Android/desktop Chromium speech engine awake across multi-chunk playback
     resumeTimer = setInterval(() => {
       if (currentRun !== speechRunId) {
         clearResumeTimer();
@@ -231,11 +321,16 @@
       }
     }, 3000);
 
-    if (wasBusy) {
-      setTimeout(speakNextChunk, 50);
+    if (currentlyBusy) {
+      setTimeout(speakNextChunk, 60);
     } else {
       speakNextChunk();
     }
+    return true;
+  }
+
+  function speakSection(text, options) {
+    return speakText(text, options);
   }
 
   function toggleDictation() {
@@ -255,7 +350,7 @@
     stopSpeaking();
 
     recognition = new SpeechRecognitionCtor();
-    recognition.lang = "en-CA";
+    recognition.lang = detectLang() === "fr" ? "fr-CA" : "en-CA";
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognition.continuous = false;
@@ -265,7 +360,7 @@
     recognition.onstart = () => {
       isListening = true;
       updateMicButton(true);
-      setStatus("Listening... speak clearly in English.");
+      setStatus("Listening... speak clearly.");
     };
 
     recognition.onresult = (event) => {
@@ -334,22 +429,65 @@
         const resultsList = document.getElementById("results-list");
         const clarifyPanel = document.getElementById("clarification-panel");
         const scenarioInput = document.getElementById("scenario-input");
+        const lang = detectLang();
 
         if (
           resultsList &&
           resultsList.innerText.trim() &&
           resultsList.closest(".results-panel")?.classList.contains("active")
         ) {
-          speakText(resultsList.innerText);
+          speakText(resultsList.innerText, {
+            sectionId: "rules-results",
+            sectionLabel: lang === "fr" ? "Règles de location" : "Renting Rules & Results",
+            lang
+          });
         } else if (clarifyPanel && clarifyPanel.classList.contains("active")) {
-          speakText(clarifyPanel.innerText);
+          speakText(clarifyPanel.innerText, {
+            sectionId: "clarification-panel",
+            sectionLabel: lang === "fr" ? "Questions de précision" : "Clarification Questions",
+            lang
+          });
         } else if (scenarioInput && scenarioInput.value.trim()) {
-          speakText(scenarioInput.value);
+          speakText(scenarioInput.value, {
+            sectionId: "scenario-input",
+            sectionLabel: lang === "fr" ? "Votre situation" : "Your Scenario",
+            lang
+          });
         } else {
           setStatus("Type or speak a scenario first, or tap 'Check My Rights'.");
         }
       });
     }
+
+    // Delegated support for any section-specific Read / Stop buttons using data attributes
+    document.addEventListener("click", (event) => {
+      const stopTarget = event.target.closest("[data-voice-stop]");
+      if (stopTarget) {
+        const statusSel = stopTarget.getAttribute("data-voice-status");
+        const statusEl = statusSel ? document.querySelector(statusSel) : null;
+        stopSpeaking(statusEl);
+        return;
+      }
+
+      const readTarget = event.target.closest("[data-voice-read]");
+      if (readTarget) {
+        const containerSel = readTarget.getAttribute("data-voice-read");
+        const container = containerSel ? document.querySelector(containerSel) : null;
+        const sectionId = readTarget.getAttribute("data-voice-section-id") || "custom-section";
+        const sectionLabel =
+          readTarget.getAttribute("data-voice-section-label") || "Selected Section";
+        const statusSel = readTarget.getAttribute("data-voice-status");
+        const statusEl = statusSel ? document.querySelector(statusSel) : null;
+        if (container && container.innerText.trim()) {
+          speakText(container.innerText, {
+            sectionId,
+            sectionLabel,
+            statusEl,
+            lang: detectLang()
+          });
+        }
+      }
+    });
 
     if (!SpeechRecognitionCtor) {
       setStatus("Typing mode ready (Browser voice dictation unavailable here).");
@@ -359,7 +497,10 @@
   window.APP_CHUNKS.voiceEngine = true;
   window.ONTARIO_NAVIGATOR_VOICE = {
     speakText,
+    speakSection,
     stopSpeaking,
+    isSpeaking,
+    getActiveSection: () => ({ id: activeSectionId, label: activeSectionLabel }),
     toggleDictation,
     isSupported: Boolean(SpeechRecognitionCtor || synthesis)
   };
