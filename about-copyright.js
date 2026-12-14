@@ -17,11 +17,61 @@
       playBtn: "▶ Play Jingle",
       pauseBtn: "⏸ Pause",
       stopBtn: "⏹ Stop",
-      audioMissing: "Audio file pending upload at assets/audio/keep-a-roof-jingle.mp3 — read or sing along with the verse below!",
-      lyrics: [
-        "Keep a roof, keep a plate, never turn a family late.",
-        "When the baseline rises high, every home and pet gets by.",
-        "Don't just talk the first-world name—make the action match the claim!"
+      showLyricsBtn: "📜 Show Full Sing-Along Lyrics",
+      hideLyricsBtn: "📜 Hide Lyrics",
+      audioMissing: "Audio file pending upload at assets/audio/keep-a-roof-jingle.mp3 — read or sing along with the lyrics below!",
+      lyricsSections: [
+        {
+          label: "[Verse 1]",
+          lines: [
+            "Keep a roof, keep a plate",
+            "Never turn a family late",
+            "When the baseline rises high",
+            "Every home and pet gets by",
+            "Don't just talk the first-world name",
+            "Make the action match the claim"
+          ]
+        },
+        {
+          label: "[Chorus]",
+          lines: [
+            "Needs before greed",
+            "A middle-class floor",
+            "Open up the welcome door",
+            "Food and shelter, steady and true",
+            "Dignity for me and you"
+          ]
+        },
+        {
+          label: "[Verse 2]",
+          lines: [
+            "Shared street, shared air",
+            "Every creature needs our care",
+            "Stronger homes help people stand",
+            "Lend a steady helping hand",
+            "No one left out in the cold",
+            "Every story worth its gold"
+          ]
+        },
+        {
+          label: "[Chorus]",
+          lines: [
+            "Needs before greed",
+            "A middle-class floor",
+            "Open up the welcome door",
+            "Food and shelter, steady and true",
+            "Dignity for me and you"
+          ]
+        },
+        {
+          label: "[Bridge / Outro]",
+          lines: [
+            "Keep a roof, keep a plate",
+            "Make the action match the claim",
+            "First-world action, clear and true",
+            "Dignity for me and you"
+          ]
+        }
       ],
       pillars: [
         {
@@ -51,12 +101,62 @@
       playBtn: "▶ Écouter le refrain",
       pauseBtn: "⏸ Pause",
       stopBtn: "⏹ Arrêter",
-      audioMissing: "Fichier audio en attente à assets/audio/keep-a-roof-jingle.mp3 — lisez ou chantez le couplet ci-dessous !",
-      lyrics: [
-        "Keep a roof, keep a plate, never turn a family late.",
-        "When the baseline rises high, every home and pet gets by.",
-        "Don't just talk the first-world name—make the action match the claim!",
-        "(Gardons un toit et une assiette, sans jamais laisser une famille derrière — quand le plancher s'élève, chaque foyer et chaque animal s'en sort.)"
+      showLyricsBtn: "📜 Afficher les paroles complètes",
+      hideLyricsBtn: "📜 Masquer les paroles",
+      audioMissing: "Fichier audio en attente à assets/audio/keep-a-roof-jingle.mp3 — lisez ou chantez les paroles ci-dessous !",
+      lyricsSections: [
+        {
+          label: "[Couplet 1 — Paroles originales]",
+          lines: [
+            "Keep a roof, keep a plate",
+            "Never turn a family late",
+            "When the baseline rises high",
+            "Every home and pet gets by",
+            "Don't just talk the first-world name",
+            "Make the action match the claim"
+          ]
+        },
+        {
+          label: "[Refrain]",
+          lines: [
+            "Needs before greed",
+            "A middle-class floor",
+            "Open up the welcome door",
+            "Food and shelter, steady and true",
+            "Dignity for me and you"
+          ]
+        },
+        {
+          label: "[Couplet 2]",
+          lines: [
+            "Shared street, shared air",
+            "Every creature needs our care",
+            "Stronger homes help people stand",
+            "Lend a steady helping hand",
+            "No one left out in the cold",
+            "Every story worth its gold"
+          ]
+        },
+        {
+          label: "[Refrain]",
+          lines: [
+            "Needs before greed",
+            "A middle-class floor",
+            "Open up the welcome door",
+            "Food and shelter, steady and true",
+            "Dignity for me and you"
+          ]
+        },
+        {
+          label: "[Pont / Final]",
+          lines: [
+            "Keep a roof, keep a plate",
+            "Make the action match the claim",
+            "First-world action, clear and true",
+            "Dignity for me and you",
+            "(Gardons un toit et une assiette — les besoins avant la cupidité, la dignité pour chacun de nous.)"
+          ]
+        }
       ],
       pillars: [
         {
@@ -79,6 +179,7 @@
   };
 
   let isOpen = false;
+  let lyricsOpen = false;
   let audioEl = null;
   let audioUnavailable = false;
 
@@ -196,8 +297,40 @@
         background: #b83227;
         color: #ffffff;
       }
+      .p4z-lyrics-toggle {
+        background: #e2e8f0;
+        color: #1a202c;
+      }
+      .p4z-lyrics-toggle:hover, .p4z-lyrics-toggle:focus {
+        background: #cbd5e1;
+      }
+      .p4z-lyrics {
+        margin-top: 10px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: #ffffff;
+        border: 1px solid #d0d9e6;
+        max-height: 260px;
+        overflow-y: auto;
+      }
+      .p4z-lyrics[hidden] {
+        display: none;
+      }
+      .p4z-lyrics-section {
+        margin-bottom: 10px;
+      }
+      .p4z-lyrics-section:last-child {
+        margin-bottom: 0;
+      }
+      .p4z-lyrics-label {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #1b4965;
+        margin-bottom: 2px;
+      }
       .p4z-lyrics p {
-        margin: 4px 0;
+        margin: 2px 0;
         font-style: italic;
         color: #2d3748;
       }
@@ -241,7 +374,8 @@
       body.high-contrast #p4z-about-bar,
       body.high-contrast #p4z-about-panel,
       body.high-contrast .p4z-motto-box,
-      body.high-contrast .p4z-jingle-box {
+      body.high-contrast .p4z-jingle-box,
+      body.high-contrast .p4z-lyrics {
         background: #000000 !important;
         color: #ffffff !important;
         border: 2px solid #ffff00 !important;
@@ -249,6 +383,7 @@
       body.high-contrast .p4z-motto-text,
       body.high-contrast .p4z-motto-label,
       body.high-contrast .p4z-pillar h4,
+      body.high-contrast .p4z-lyrics-label,
       body.high-contrast .p4z-lyrics p,
       body.high-contrast #p4z-about-badge,
       body.high-contrast #p4z-copyright-footer,
@@ -274,6 +409,7 @@
       audioEl.addEventListener("ended", updatePlayLabel);
       audioEl.addEventListener("error", function () {
         audioUnavailable = true;
+        lyricsOpen = true;
         render();
       });
     }
@@ -282,8 +418,13 @@
       if (window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
+      if (!lyricsOpen) {
+        lyricsOpen = true;
+        render();
+      }
       audioEl.play().then(updatePlayLabel).catch(function () {
         audioUnavailable = true;
+        lyricsOpen = true;
         render();
       });
     } else {
@@ -317,8 +458,16 @@
       }
     }
 
-    const lyricsHtml = t.lyrics.map(function (line) {
-      return "<p>" + line + "</p>";
+    const lyricsHtml = t.lyricsSections.map(function (section) {
+      const lines = section.lines.map(function (line) {
+        return "<p>" + line + "</p>";
+      }).join("");
+      return (
+        '<div class="p4z-lyrics-section">' +
+          '<span class="p4z-lyrics-label">' + section.label + "</span>" +
+          lines +
+        "</div>"
+      );
     }).join("");
 
     const pillarsHtml = t.pillars.map(function (item) {
@@ -352,8 +501,13 @@
             '<button type="button" id="p4z-jingle-stop" class="p4z-audio-btn p4z-audio-stop">' +
               t.stopBtn +
             "</button>" +
+            '<button type="button" id="p4z-lyrics-toggle" class="p4z-audio-btn p4z-lyrics-toggle" aria-expanded="' + String(lyricsOpen) + '" aria-controls="p4z-jingle-lyrics">' +
+              (lyricsOpen ? t.hideLyricsBtn : t.showLyricsBtn) +
+            "</button>" +
           "</div>" +
-          '<div class="p4z-lyrics">' + lyricsHtml + "</div>" +
+          '<div id="p4z-jingle-lyrics" class="p4z-lyrics" ' + (lyricsOpen ? "" : "hidden") + ">" +
+            lyricsHtml +
+          "</div>" +
           (audioUnavailable ? '<div class="p4z-audio-note">' + t.audioMissing + "</div>" : "") +
         "</div>" +
         pillarsHtml +
@@ -380,6 +534,14 @@
     const stopBtn = document.getElementById("p4z-jingle-stop");
     if (stopBtn) {
       stopBtn.addEventListener("click", stopJingle);
+    }
+
+    const lyricsToggleBtn = document.getElementById("p4z-lyrics-toggle");
+    if (lyricsToggleBtn) {
+      lyricsToggleBtn.addEventListener("click", function () {
+        lyricsOpen = !lyricsOpen;
+        render();
+      });
     }
   }
 
