@@ -131,6 +131,9 @@
 
     const wasBusy = Boolean(synthesis.speaking || synthesis.pending);
     stopSpeaking();
+    if (window.P4ZAbout && typeof window.P4ZAbout.stopJingle === "function") {
+      window.P4ZAbout.stopJingle();
+    }
 
     const currentRun = speechRunId;
     const chunks = splitIntoChunks(text, 180);
