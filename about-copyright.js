@@ -6,6 +6,15 @@
 
   const AUDIO_SRC = "assets/audio/keep-a-roof-jingle.mp3";
 
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   const CONTENT = {
     en: {
       toggleBtn: "ℹ️ About & Mission",
@@ -460,11 +469,11 @@
 
     const lyricsHtml = t.lyricsSections.map(function (section) {
       const lines = section.lines.map(function (line) {
-        return "<p>" + line + "</p>";
+        return "<p>" + escapeHtml(line) + "</p>";
       }).join("");
       return (
         '<div class="p4z-lyrics-section">' +
-          '<span class="p4z-lyrics-label">' + section.label + "</span>" +
+          '<span class="p4z-lyrics-label">' + escapeHtml(section.label) + "</span>" +
           lines +
         "</div>"
       );
@@ -473,8 +482,8 @@
     const pillarsHtml = t.pillars.map(function (item) {
       return (
         '<div class="p4z-pillar">' +
-          "<h4>" + item.heading + "</h4>" +
-          "<p>" + item.text + "</p>" +
+          "<h4>" + escapeHtml(item.heading) + "</h4>" +
+          "<p>" + escapeHtml(item.text) + "</p>" +
         "</div>"
       );
     }).join("");
@@ -482,41 +491,41 @@
     wrapper.innerHTML =
       '<div id="p4z-about-bar">' +
         '<button type="button" id="p4z-about-toggle" aria-expanded="' + String(isOpen) + '" aria-controls="p4z-about-panel">' +
-          t.toggleBtn +
+          escapeHtml(t.toggleBtn) +
         "</button>" +
-        '<span id="p4z-about-badge">' + t.badge + "</span>" +
+        '<span id="p4z-about-badge">' + escapeHtml(t.badge) + "</span>" +
       "</div>" +
       '<div id="p4z-about-panel" data-readable="true" ' + (isOpen ? "" : "hidden") + ">" +
-        "<h3>" + t.title + "</h3>" +
+        "<h3>" + escapeHtml(t.title) + "</h3>" +
         '<div class="p4z-motto-box">' +
-          '<span class="p4z-motto-label">' + t.mottoLabel + "</span>" +
-          '<div class="p4z-motto-text">' + t.motto + "</div>" +
+          '<span class="p4z-motto-label">' + escapeHtml(t.mottoLabel) + "</span>" +
+          '<div class="p4z-motto-text">' + escapeHtml(t.motto) + "</div>" +
         "</div>" +
         '<div class="p4z-jingle-box">' +
-          "<strong>" + t.verseTitle + "</strong>" +
+          "<strong>" + escapeHtml(t.verseTitle) + "</strong>" +
           '<div class="p4z-jingle-controls">' +
             '<button type="button" id="p4z-jingle-play" class="p4z-audio-btn p4z-audio-play">' +
-              (audioEl && !audioEl.paused ? t.pauseBtn : t.playBtn) +
+              escapeHtml(audioEl && !audioEl.paused ? t.pauseBtn : t.playBtn) +
             "</button>" +
             '<button type="button" id="p4z-jingle-stop" class="p4z-audio-btn p4z-audio-stop">' +
-              t.stopBtn +
+              escapeHtml(t.stopBtn) +
             "</button>" +
             '<button type="button" id="p4z-lyrics-toggle" class="p4z-audio-btn p4z-lyrics-toggle" aria-expanded="' + String(lyricsOpen) + '" aria-controls="p4z-jingle-lyrics">' +
-              (lyricsOpen ? t.hideLyricsBtn : t.showLyricsBtn) +
+              escapeHtml(lyricsOpen ? t.hideLyricsBtn : t.showLyricsBtn) +
             "</button>" +
           "</div>" +
           '<div id="p4z-jingle-lyrics" class="p4z-lyrics" ' + (lyricsOpen ? "" : "hidden") + ">" +
             lyricsHtml +
           "</div>" +
-          (audioUnavailable ? '<div class="p4z-audio-note">' + t.audioMissing + "</div>" : "") +
+          (audioUnavailable ? '<div class="p4z-audio-note">' + escapeHtml(t.audioMissing) + "</div>" : "") +
         "</div>" +
         pillarsHtml +
         '<a class="p4z-feedback-link" href="https://github.com/P4tientZer0-official/canada-renting-laws-navigator/issues" target="_blank" rel="noopener noreferrer">' +
-          t.repoLinkText +
+          escapeHtml(t.repoLinkText) +
         "</a>" +
-        '<div class="p4z-legal-note">' + t.disclaimerNote + "</div>" +
+        '<div class="p4z-legal-note">' + escapeHtml(t.disclaimerNote) + "</div>" +
       "</div>" +
-      '<div id="p4z-copyright-footer" data-readable="true">' + t.copyright + "</div>";
+      '<div id="p4z-copyright-footer" data-readable="true">' + escapeHtml(t.copyright) + "</div>";
 
     const toggleBtn = document.getElementById("p4z-about-toggle");
     if (toggleBtn) {
