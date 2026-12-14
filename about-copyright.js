@@ -1,4 +1,4 @@
-/* about-copyright.js — Bilingual About, Civic Motto, Audio Jingle Player & P4tientZer0 Copyright Footer
+/* about-copyright.js — Bilingual About, Civic Motto, Audio Jingle Player, Floating Quick-Jump Bar & P4tientZer0 Copyright Footer
  * Zero-Data Privacy Compliant: 100% client-side, no cookies, no localStorage, no external analytics.
  */
 (function () {
@@ -17,6 +17,11 @@
 
   const CONTENT = {
     en: {
+      floatNavLabel: "Quick section navigation",
+      floatMissionBtn: "ℹ️ Our Mission",
+      floatMissionAria: "Jump to Our Mission and About section",
+      floatVoiceBtn: "📣 Change Housing Laws",
+      floatVoiceAria: "Jump to How Your Voice Can Change the Housing Crisis in your province",
       toggleBtn: "ℹ️ About & Mission",
       badge: "100% Client-Side • Zero Data Collected • Bilingual EN / FR",
       title: "About Canada Renting Laws Navigator",
@@ -101,6 +106,11 @@
       copyright: "© 2026 P4tientZer0 — Canada Renting Laws Navigator. Open Civic Access."
     },
     fr: {
+      floatNavLabel: "Navigation rapide des sections",
+      floatMissionBtn: "ℹ️ Notre mission",
+      floatMissionAria: "Aller à la section Notre mission et À propos",
+      floatVoiceBtn: "📣 Agir pour le logement",
+      floatVoiceAria: "Aller à la section Comment faire évoluer les lois dans votre province",
       toggleBtn: "ℹ️ À propos et mission",
       badge: "100 % local • Aucune donnée collectée • Bilingue FR / EN",
       title: "À propos du Navigateur des lois sur la location au Canada",
@@ -202,11 +212,145 @@
     return "en";
   }
 
+  function getScrollBehavior() {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return "auto";
+    }
+    return "smooth";
+  }
+
+  function scrollToMission() {
+    if (!isOpen) {
+      isOpen = true;
+      render();
+    }
+    requestAnimationFrame(function () {
+      const target = document.getElementById("p4z-about-panel") || document.getElementById("p4z-about-wrapper");
+      if (!target) return;
+      target.scrollIntoView({ behavior: getScrollBehavior(), block: "start" });
+      const heading = target.querySelector("h3");
+      if (heading) {
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  function findProvincialVoiceSection() {
+    const direct =
+      document.getElementById("p4z-provincial-voice") ||
+      document.getElementById("provincial-voice-section") ||
+      document.getElementById("provincial-voice") ||
+      document.querySelector("[data-p4z-voice], [id*='provincial-voice'], [class*='provincial-voice']");
+    if (direct) return direct;
+
+    const candidates = document.querySelectorAll("section, div, article, details");
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el.id === "p4z-about-wrapper" || el.id === "p4z-floating-nav") continue;
+      const heading = el.querySelector("h2, h3, h4, summary");
+      if (heading && /make a change in your province|faire évoluer les lois/i.test(heading.textContent || "")) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function scrollToProvincialVoice() {
+    const target = findProvincialVoiceSection();
+    if (!target) {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: getScrollBehavior() });
+      return;
+    }
+
+    if (target.tagName === "DETAILS" && !target.open) {
+      target.open = true;
+    }
+    const nestedDetails = target.querySelector("details");
+    if (nestedDetails && !nestedDetails.open) {
+      nestedDetails.open = true;
+    }
+    const collapsedToggle = target.querySelector("[aria-expanded='false']");
+    if (collapsedToggle) {
+      collapsedToggle.click();
+    }
+
+    requestAnimationFrame(function () {
+      target.scrollIntoView({ behavior: getScrollBehavior(), block: "start" });
+      const heading = target.querySelector("h2, h3, h4, summary");
+      if (heading) {
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+      }
+    });
+  }
+
   function injectStyles() {
     if (document.getElementById("p4z-about-styles")) return;
     const style = document.createElement("style");
     style.id = "p4z-about-styles";
     style.textContent = `
+      body {
+        padding-bottom: 78px;
+      }
+      #p4z-floating-nav {
+        position: fixed;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 9990;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        max-width: calc(100vw - 20px);
+        padding: 7px 10px;
+        border-radius: 999px;
+        background: rgba(15, 41, 58, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+        backdrop-filter: blur(6px);
+      }
+      .p4z-float-btn {
+        border: none;
+        border-radius: 999px;
+        padding: 8px 13px;
+        font-size: 0.84rem;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: transform 0.12s ease, background-color 0.15s ease;
+      }
+      .p4z-float-btn:active {
+        transform: scale(0.97);
+      }
+      .p4z-float-mission {
+        background: #ffffff;
+        color: #13354a;
+      }
+      .p4z-float-mission:hover, .p4z-float-mission:focus {
+        background: #e6f0f8;
+        outline: 2px solid #90cdf4;
+      }
+      .p4z-float-voice {
+        background: #1f7a4c;
+        color: #ffffff;
+      }
+      .p4z-float-voice:hover, .p4z-float-voice:focus {
+        background: #17603b;
+        outline: 2px solid #9ae6b4;
+      }
+      @media (max-width: 400px) {
+        #p4z-floating-nav {
+          gap: 6px;
+          padding: 6px 8px;
+        }
+        .p4z-float-btn {
+          padding: 7px 10px;
+          font-size: 0.78rem;
+        }
+      }
       #p4z-about-wrapper {
         max-width: 960px;
         margin: 24px auto 32px auto;
@@ -252,6 +396,7 @@
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
         line-height: 1.6;
         color: #1a202c;
+        scroll-margin-top: 16px;
       }
       #p4z-about-panel[hidden] {
         display: none;
@@ -380,6 +525,7 @@
         color: #4a5568;
       }
       /* High-Contrast Mode Compatibility */
+      body.high-contrast #p4z-floating-nav,
       body.high-contrast #p4z-about-bar,
       body.high-contrast #p4z-about-panel,
       body.high-contrast .p4z-motto-box,
@@ -387,6 +533,11 @@
       body.high-contrast .p4z-lyrics {
         background: #000000 !important;
         color: #ffffff !important;
+        border: 2px solid #ffff00 !important;
+      }
+      body.high-contrast .p4z-float-btn {
+        background: #000000 !important;
+        color: #ffff00 !important;
         border: 2px solid #ffff00 !important;
       }
       body.high-contrast .p4z-motto-text,
@@ -449,10 +600,39 @@
     playBtn.textContent = audioEl && !audioEl.paused ? t.pauseBtn : t.playBtn;
   }
 
+  function renderFloatingNav(t) {
+    let nav = document.getElementById("p4z-floating-nav");
+    if (!nav) {
+      nav = document.createElement("nav");
+      nav.id = "p4z-floating-nav";
+      document.body.appendChild(nav);
+    }
+    nav.setAttribute("aria-label", t.floatNavLabel);
+    nav.innerHTML =
+      '<button type="button" id="p4z-float-mission-btn" class="p4z-float-btn p4z-float-mission" aria-label="' + escapeHtml(t.floatMissionAria) + '">' +
+        escapeHtml(t.floatMissionBtn) +
+      "</button>" +
+      '<button type="button" id="p4z-float-voice-btn" class="p4z-float-btn p4z-float-voice" aria-label="' + escapeHtml(t.floatVoiceAria) + '">' +
+        escapeHtml(t.floatVoiceBtn) +
+      "</button>";
+
+    const missionBtn = document.getElementById("p4z-float-mission-btn");
+    if (missionBtn) {
+      missionBtn.addEventListener("click", scrollToMission);
+    }
+
+    const voiceBtn = document.getElementById("p4z-float-voice-btn");
+    if (voiceBtn) {
+      voiceBtn.addEventListener("click", scrollToProvincialVoice);
+    }
+  }
+
   function render() {
     injectStyles();
     const lang = detectLang();
     const t = CONTENT[lang];
+
+    renderFloatingNav(t);
 
     let wrapper = document.getElementById("p4z-about-wrapper");
     if (!wrapper) {
@@ -578,5 +758,10 @@
     init();
   }
 
-  window.P4ZAbout = { render: render, stopJingle: stopJingle };
+  window.P4ZAbout = {
+    render: render,
+    stopJingle: stopJingle,
+    scrollToMission: scrollToMission,
+    scrollToProvincialVoice: scrollToProvincialVoice
+  };
 })();
