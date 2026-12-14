@@ -59,6 +59,8 @@
     .btn-secondary { background: #e2e8f0; color: #1e293b; }
     .btn-secondary:hover { background: #cbd5e1; }
     .copy-search-status { font-size: 0.92rem; font-weight: 600; color: #0f4c81; }
+    .copy-search-note { display: none; margin: 4px 0 10px 0; padding: 8px 12px; background: #f8fafc; border-left: 4px solid #0f4c81; border-radius: 6px; font-size: 0.88rem; color: #334155; }
+    .copy-search-note.visible { display: block; }
     @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.5); } 70% { box-shadow: 0 0 0 10px rgba(185, 28, 28, 0); } 100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0); } }
     .voice-status { font-size: 0.92rem; color: var(--text-muted); }
     textarea.scenario-box { width: 100%; min-height: 115px; padding: 14px; font-size: 1.05rem; font-family: inherit; border: 2px solid var(--border); border-radius: 8px; resize: vertical; margin-bottom: 12px; }
@@ -166,6 +168,7 @@
         <button type="button" id="btn-clear" class="btn-secondary" data-i18n="clearBtn">Clear</button>
         <span id="copy-search-status" class="copy-search-status" role="status" aria-live="polite"></span>
       </div>
+      <p id="copy-search-note" class="copy-search-note" role="note"></p>
       <div class="sample-chips" aria-label="Example scenarios">
         <button type="button" class="chip" data-i18n="sampleChip1" data-sample-key="sampleQuery1" data-sample="How much security deposit or damage deposit can a landlord legally require?">Sample: Security Deposit Cap</button>
         <button type="button" class="chip" data-i18n="sampleChip2" data-sample-key="sampleQuery2" data-sample="My lease has a strict no pets clause and the landlord wants a pet damage deposit.">Sample: No-Pets &amp; Pet Deposit</button>
@@ -297,6 +300,7 @@
 
     var copyBtn = document.getElementById("btn-copy-search");
     var statusEl = document.getElementById("copy-search-status");
+    var noteEl = document.getElementById("copy-search-note");
     var inputEl = document.getElementById("scenario-input");
     var statusTimer = null;
 
@@ -306,15 +310,35 @@
       return langAttr.indexOf("fr") === 0 || (langBtn && langBtn.getAttribute("aria-pressed") === "true");
     }
 
-    function showCopyStatus(msg) {
-      if (!statusEl) return;
-      statusEl.textContent = msg;
+    function getBufferNoteText(fr) {
+      var dict = window.NAVIGATOR_I18N && window.NAVIGATOR_I18N[fr ? "fr" : "en"];
+      if (dict && dict.copySearchBufferNote) {
+        return dict.copySearchBufferNote;
+      }
+      return fr
+        ? "Copié dans le presse-papiers uniquement (non enregistré dans un fichier ; peut être écrasé ou effacé lorsque l’historique du clavier défile)."
+        : "Copied to clipboard only (not saved to a file; may be overwritten or cleared when keyboard history cycles).";
+    }
+
+    function showCopyStatus(msg, showBufferNote) {
+      if (statusEl) {
+        statusEl.textContent = msg;
+      }
+      if (noteEl) {
+        if (showBufferNote) {
+          noteEl.textContent = getBufferNoteText(isFrenchMode());
+          noteEl.classList.add("visible");
+        } else {
+          noteEl.textContent = "";
+          noteEl.classList.remove("visible");
+        }
+      }
       if (statusTimer) {
         window.clearTimeout(statusTimer);
       }
       if (msg) {
         statusTimer = window.setTimeout(function () {
-          statusEl.textContent = "";
+          if (statusEl) statusEl.textContent = "";
         }, 2200);
       }
     }
@@ -364,16 +388,16 @@
         var currentText = inputEl && typeof inputEl.value === "string" ? inputEl.value.trim() : "";
 
         if (!currentText) {
-          showCopyStatus(fr ? "Rien à copier." : "Nothing to copy.");
+          showCopyStatus(fr ? "Rien à copier." : "Nothing to copy.", false);
           return;
         }
 
         copyOnlyToClipboard(currentText)
           .then(function () {
-            showCopyStatus(fr ? "Copié dans le presse-papiers." : "Copied to clipboard.");
+            showCopyStatus(fr ? "Copié dans le presse-papiers." : "Copied to clipboard.", true);
           })
           .catch(function () {
-            showCopyStatus(fr ? "Copie impossible." : "Could not copy.");
+            showCopyStatus(fr ? "Copie impossible." : "Could not copy.", false);
           });
       });
     }
