@@ -499,6 +499,86 @@
     return getFallbackProfile(code, lang);
   }
 
+  function buildSpokenSectionText(ui, profile) {
+    const parts = [
+      ui.sectionTitle + " — " + profile.name + ".",
+      ui.subtitle,
+      ui.path1Heading + "."
+    ];
+
+    profile.path1.forEach(function (item) {
+      parts.push(item.label + ". " + item.desc);
+    });
+
+    parts.push(ui.path2Heading + ".");
+    parts.push(profile.lookupLabel + ". " + profile.lookupDesc);
+    parts.push(profile.ministerLabel + ". " + profile.petitionLabel + ".");
+
+    const activeTpl = ui.templates[selectedTemplateIdx] || ui.templates[0];
+    parts.push(ui.customizerTitle + ". " + activeTpl.title + ".");
+
+    return parts.join(" ");
+  }
+
+  function speakProvincialSection() {
+    const lang = detectLang();
+    const ui = UI_STRINGS[lang];
+    const profile = getActiveProfile(lang);
+    const spokenText = buildSpokenSectionText(ui, profile);
+    const sectionLabel = ui.sectionTitle + " — " + profile.name;
+    const statusEl = document.getElementById("p4z-prov-voice-status");
+
+    const voiceApi = window.ONTARIO_NAVIGATOR_VOICE;
+    if (voiceApi && typeof voiceApi.speakSection === "function") {
+      voiceApi.speakSection(spokenText, {
+        sectionId: "provincial-voice",
+        sectionLabel: sectionLabel,
+        statusEl: statusEl,
+        lang: lang
+      });
+      return;
+    }
+
+    if (voiceApi && typeof voiceApi.speakText === "function") {
+      voiceApi.speakText(spokenText, {
+        sectionId: "provincial-voice",
+        sectionLabel: sectionLabel,
+        statusEl: statusEl,
+        lang: lang
+      });
+      return;
+    }
+
+    if (window.speechSynthesis && typeof window.SpeechSynthesisUtterance !== "undefined") {
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(spokenText);
+      utt.lang = lang === "fr" ? "fr-CA" : "en-CA";
+      window.speechSynthesis.speak(utt);
+      if (statusEl) {
+        statusEl.textContent =
+          lang === "fr" ? "Lecture : " + sectionLabel + "..." : "Reading " + sectionLabel + "...";
+      }
+    }
+  }
+
+  function stopProvincialSectionAudio() {
+    const lang = detectLang();
+    const statusEl = document.getElementById("p4z-prov-voice-status");
+    const voiceApi = window.ONTARIO_NAVIGATOR_VOICE;
+
+    if (voiceApi && typeof voiceApi.stopSpeaking === "function") {
+      voiceApi.stopSpeaking(statusEl);
+      return;
+    }
+
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    if (statusEl) {
+      statusEl.textContent = lang === "fr" ? "Lecture arrêtée." : "Audio stopped.";
+    }
+  }
+
   function injectStyles() {
     if (document.getElementById("p4z-provincial-styles")) return;
     const style = document.createElement("style");
@@ -517,6 +597,7 @@
         line-height: 1.6;
         color: #1a202c;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+        scroll-margin-top: 16px;
       }
       .p4z-prov-header {
         display: flex;
@@ -545,8 +626,15 @@
       .p4z-voice-bar {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 8px;
         margin-bottom: 14px;
+      }
+      .p4z-prov-voice-status {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #1b4965;
+        min-height: 1.2em;
       }
       .p4z-prov-grid {
         display: grid;
@@ -611,8 +699,12 @@
       .p4z-voice-btn {
         background: #334155;
         color: #ffffff;
-        padding: 7px 12px;
-        font-size: 0.86rem;
+        padding: 8px 13px;
+        font-size: 0.88rem;
+      }
+      .p4z-voice-btn:hover, .p4z-voice-btn:focus {
+        background: #1e293b;
+        outline: 2px solid #94a3b8;
       }
       .p4z-mail-btn {
         background: #1b4965;
@@ -639,6 +731,7 @@
       body.high-contrast #p4z-provincial-panel h3,
       body.high-contrast #p4z-provincial-panel h4,
       body.high-contrast .p4z-prov-badge,
+      body.high-contrast .p4z-prov-voice-status,
       body.high-contrast .p4z-status-line {
         color: #ffff00 !important;
       }
@@ -669,6 +762,7 @@
     if (!wrapper) {
       wrapper = document.createElement("section");
       wrapper.id = "p4z-provincial-wrapper";
+      wrapper.setAttribute("data-p4z-voice", "true");
       wrapper.setAttribute("aria-label", ui.sectionTitle);
       const aboutWrapper = document.getElementById("p4z-about-wrapper");
       if (aboutWrapper && aboutWrapper.parentNode) {
@@ -716,6 +810,7 @@
         '<div class="p4z-voice-bar">' +
           '<button type="button" id="p4z-prov-read" class="p4z-action-btn p4z-voice-btn">' + ui.readBtn + "</button>" +
           '<button type="button" id="p4z-prov-stop" class="p4z-action-btn p4z-voice-btn">' + ui.stopBtn + "</button>" +
+          '<span id="p4z-prov-voice-status" class="p4z-prov-voice-status" role="status" aria-live="polite"></span>' +
         "</div>" +
         "<h4>" + ui.path1Heading + "</h4>" +
         '<div class="p4z-prov-grid">' + path1Html + "</div>" +
@@ -739,22 +834,12 @@
 
     const readBtn = document.getElementById("p4z-prov-read");
     if (readBtn) {
-      readBtn.addEventListener("click", function () {
-        const panel = document.getElementById("p4z-provincial-panel");
-        const spokenText = panel ? (panel.innerText || "").trim() : "";
-        if (window.ONTARIO_NAVIGATOR_VOICE && typeof window.ONTARIO_NAVIGATOR_VOICE.speak === "function" && spokenText) {
-          window.ONTARIO_NAVIGATOR_VOICE.speak(spokenText);
-        }
-      });
+      readBtn.addEventListener("click", speakProvincialSection);
     }
 
     const stopBtn = document.getElementById("p4z-prov-stop");
     if (stopBtn) {
-      stopBtn.addEventListener("click", function () {
-        if (window.ONTARIO_NAVIGATOR_VOICE && typeof window.ONTARIO_NAVIGATOR_VOICE.stop === "function") {
-          window.ONTARIO_NAVIGATOR_VOICE.stop();
-        }
-      });
+      stopBtn.addEventListener("click", stopProvincialSectionAudio);
     }
 
     const selectEl = document.getElementById("p4z-tpl-select");
@@ -875,7 +960,9 @@
 
   window.P4ZProvincialVoice = {
     refresh: render,
-    getProvince: detectProvince
+    getProvince: detectProvince,
+    speak: speakProvincialSection,
+    stop: stopProvincialSectionAudio
   };
 
   if (document.readyState === "loading") {
